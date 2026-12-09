@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Quản lý & Thống kê Bảo hiểm Xe 2025</title>
+<meta name="claude:search" content="Trang quản lý và thống kê bảo hiểm xe ô tô năm 2025 với dữ liệu từ Google Sheet: tổng quan, danh mục sale, danh sách hợp đồng có tìm kiếm và lọc. Giao diện tối giản đen trắng điểm đỏ theo phong cách website Porsche Việt Nam. Còn gọi là dashboard bảo hiểm xe, mockup.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 :root{--bg:#fff;--fg:#010205;--mut:#6b6d70;--line:#e3e4e5;--soft:#f5f5f6;--red:#d5001c;--hero:#010205;--herofg:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -55,7 +56,7 @@ footer{border-top:1px solid var(--line);padding:24px 32px;font-size:12px;color:v
 <body>
 <header><div class="logo">BẢO HIỂM XE</div>
 <nav><a href="#overview" data-v="overview">Tổng quan &amp; Thống kê</a><a href="#sales" data-v="sales">Danh mục Sale</a><a href="#contracts" data-v="contracts">Dữ liệu Hợp đồng</a></nav>
-<button class="tg" id="tg" title="Giao diện: Tự động theo hệ thống / Sáng / Tối"></button><button class="cta" onclick="show('contracts')">Xem hợp đồng</button></header>
+<button class="tg" id="tg" title="Giao diện: Tự động theo hệ thống / Sáng / Tối"></button><button class="cta" onclick="location.hash='contracts'">Xem hợp đồng</button></header>
 <section class="hero"><small>Năm 2025 · Mockup</small><h1>Quản lý bảo hiểm xe. <em>Rõ ràng</em> từng hợp đồng.</h1></section>
 <main class="wrap"><div id="wn"></div>
 <div class="v" id="overview"><div class="kpis" id="kpis"></div>
@@ -68,12 +69,79 @@ footer{border-top:1px solid var(--line);padding:24px 32px;font-size:12px;color:v
 <div class="tw"><table><thead><tr id="th"></tr></thead><tbody id="tb"></tbody></table></div><p class="lbl" id="cnt"></p></div>
 </main>
 <aside id="dr"></aside>
-<footer><span id="ld"></span> · <a href="#" onclick="load();return false" style="color:inherit">Làm mới</a> · Nguồn: Google Sheet “Quản lý &amp; Thống kê Bảo hiểm Xe 2025”</footer>
+<footer>Nguồn dữ liệu: Google Sheet “Quản lý &amp; Thống kê Bảo hiểm Xe 2025” (65 hợp đồng). Bản mockup, dữ liệu nhúng sẵn.</footer>
 <script>
-const ST={c:"Còn hiệu lực",w:"Sắp hết hạn",h:"Đã hết hạn",r:"Rớt",b:"Bán xe"};
+// stt|sale|xe|biển số|năm|giá trị xe(triệu)|phí VCX(triệu)|TNDS(triệu)|hiệu lực từ|tháng|tình trạng|khách hàng
+const RAW=`D|PANAMERA 4 E-HYBRID EXECUTIVE|51L-594.00|2024|8356|83.56|0|2024-12-27|12|r|PHẠM MINH SƠN
+D|911 TURBO S|51K-586.38|2022|14400|144|.5307|2025-01-04|12|r|NGUYỄN NGỌC THÁI BÌNH
+D|CAYENNE S COUPE|51K-85115|2023|8170|81.7|.5307|2025-01-06|12|r|NGUYỄN HUỲNH VÂN VY
+D|911 CARRERA GTS|51K-891.68|2023|9450|94.5|.5307|2025-01-12|12|h|ÔNG DUY TÔNG
+D|CAYENNE COUPE||2024|6902|69.02|0|2025-01-12|12|h|CTY HOÀNG SONG HẢI PETRO VIỆT NAM
+D|MAZDA|51H-602.43|2019|450|7.47|.5307|2025-01-15|12|h|NGUYỄN THỊ BÍCH ANH
+D|PORSCHE 4 EXECUTIVE|51K-615.16|2022|7560|75.6|.5307|2025-01-16|12|h|CTY Ê SU HAI
+D|MACAN|51K-603.33|2022|3600|39.6|.5307|2025-01-17|12|b|ĐÀM QUANG THỊNH
+D|CAYENNE COUPE|51L-269.79|2023|5900|59|.5307|2025-01-22|12|h|CTY CP NĂNG LƯỢNG KINGTEK
+D|PORSCHE|51K-513.26|2022|4950|49.5|.5307|2025-01-24|12|r|ĐẶNG TƯỜNG HUY
+D|CAYENNE|51L-465.67|2023|6080|60.8|.5307|2025-02-01|12|h|NGUYỄN DUY KHÁNH
+D|TAYCAN|51H-842.01|2021|2790|30.69|.5307|2025-02-13|12|h|NGUYỄN TRỌNG HIẾU
+D|MACAN|60A-609.19|2024|4028|40.28|0|2025-04-29|12|h|CTY HƯNG NGỌC PHÁT
+D|718 CAYMAN STYLE EDITION|51E-333.69|2024|4831|48.31|0|2025-04-15|12|h|NGUYỄN THỊ THÙY TRANG
+D|CAYENNE|51L-857.50|2023|6210|111.78|0|2025-04-18|24|c|NGUYỄN THỊ THANH VÂN
+D|718 CAYMAN STYLE EDITION||2025|4945|49.45|0|2025-04-29|12|h|LÊ THỊ MỘNG TUYỀN
+D|911 CARRERA||2025|9997|99.97|0|2025-04-26|12|h|CTY ĐẦU TƯ NC VIỆT NAM
+D|MACAN|51K-262.23|2021|3150|31.5|.5307|2024-05-05|12|h|TRẦN QUANG NHẬT
+D|TAYCAN||2023|4400|79.2|1.0614|2025-06-01|24|c|CTY TM PHÚC THẠNH
+D|CAYENNE COUPE|51F-707.96|2025|6246|62.46|0|2025-06-22|12|h|NGUYỄN LINH THOẠI
+D|PANAMERA 4 EXECUTIVE|51K-730.85|2023|6300|63|.52|2025-07-12|12|h|HUỲNH THỊ THÚY OANH
+D|PORSCHE COUPE|51K-563.23|2022|4590|50.49|.53|2025-08-05|12|h|NGUYỄN THỊ LÝ
+D|MACAN|51L-90755|2023|3890|38.9|0|2025-08-06|12|h|CTY MAY THANH TRÚC
+D|MACAN S|51L-248.36|2023|4050|44.55|.53|2025-08-21|12|h|LÊ MINH PHÁT
+D|911 CARRERA GTS|51L-336.74|2022|7905|86.955|.5307|2025-08-31|12|h|LÊ MINH PHÁT
+T|CAYENNE COUPE||2024|6923|69.23|0|2025-01-03|12|r|NGUYỄN HẢI UYÊN
+T|MACAN||2024|3980|39.8|0|2025-01-07|12|r|LÊ PHƯƠNG ANH
+T|PANAMERA|79C-232.37|2024|7534|75.34|.5307|2025-01-22|12|h|CTY LONG SINH
+T|PANAMERA||2024|7825|78.25|0|2025-03-07|12|h|DƯƠNG THỊ HUỲNH NHƯ
+T|PANAMERA||2024|7922|142.596|0|2025-03-20|24|c|NGUYỄN THỊ NGỌC THẢO
+N|MACAN|60B-079.99|2023|3794|37.94|0|2024-12-30|12|h|CTY PHƯƠNG ANH DŨNG
+N|PANAMERA|51N-045.67|2024|7098|70.98|0|2025-01-07|12|h|NGUYỄN TRƯỜNG HOÀI
+N|CAYENNE COUPE PLATINUM EDITION|51K-697.87|2022|4800|48|.5307|2025-01-24|12|h|NGUYỄN XUÂN SANG
+N|PORSCHE PLATINUM EDITION|61K-381.81|2023|5920|59.2|.5307|2025-01-30|12|h|CTY HÓA CHẤT BẢO NAM PHÁT VN
+N|MACAN 4|64D-009.99|2024|4478|44.78|.5307|2025-03-05|12|h|NGUYỄN PHẠM SƠN TIỀN
+N|MACAN|51L-042.07|2023|4184|41.84|.5307|2025-03-06|12|h|PHẠM THỊ HỒNG NHUNG
+N|MACAN|60A-463.29|2023|3481|34.81|0|2025-03-23|12|h|CTY XNK KOREA LIGHTING
+N|TAYCAN|51L-888.80|2024|5342|53.42|0|2025-03-15|12|h|NGUYỄN NGỌC MAI
+N|PANAMERA|51L-110.04|2023|5625|56.25|.5307|2025-04-18|12|h|QUÁCH THẾ GIA TUỆ
+N|911 CARRERA GTS CABRIOLET|51L-399.11|2023|10710|107.1|0|2025-04-20|12|h|NGUYỄN THỊ THU HUYỀN
+N|CAYENNE|51L-888.35|2023|6173|61.73|0|2025-04-15|12|h|ĐÀO NGỌC THÀNH
+N|CAYENNE|51L-089.83|2023|0|0|.5307|2025-05-25|12|h|NGUYỄN THỊ BÍCH HẰNG
+N|CAYENNE|51K-88669|2024|6937|69.37|0|2025-05-08|12|h|NGUYỄN THỊ PHƯƠNG NHI
+N|MACAN|51L-186.32|2023|3200|32|.5307|2025-05-27|12|h|BÙI NGỌC PHƯƠNG THẢO
+N|718 CAYMAN STYLE EDITION|51M-528.28|2025|4737|47.37|0|2025-05-23|12|h|ĐÀO VĂN THÀNH
+N|718 BOXSTER|99B-090.24|2024|5008|50.08|0|2025-05-20|12|h|NGUYỄN THỊ THU TRANG
+N|MACAN|51M-467.89|2023|3666|36.66|0|2025-06-25|12|h|PHẠM THỊ THU HÀ
+N|PANAMERA 4 E-HYBRID EXECUTIVE|60K-800.68|2024|7923|79.23|0|2025-05-20|12|h|NGUYỄN THỊ THANH HUYỀN
+N|911 CARRERA||2023|7800|78|.5207|2025-07-22|12|h|QUÁCH THẾ GIA TUỆ
+N|MACAN|51K-645.20|2022|3000|33|.5307|2025-08-15|12|h|CTY CP NL TÁI TẠO DTD
+N|MACAN|51L-67333|2023|3900|39|.5307|2025-08-17|12|h|NGUYỄN TRUNG CHINH
+N|PANAMERA 4 E-HYBRID EXECUTIVE||2025|8177|81.77|0|2025-08-14|12|h|TRẦN PHI ANH
+L|RANGE ROVER EVOQUE|51L-487.35|2023|2633.1|28.9641|.5307|2024-01-05|12|h|NGUYỄN NGỌC GIÀU
+L|VOLKSWAGEN VILORAN|51L-115.39|2024|1970|23.64|.9434|2025-01-29|12|h|CTY ĐẦU TƯ TÍN THÀNH HOLDINGS
+L|FORTUNER|51H-444.27|2017|570|6.897|.9434|2024-02-12|12|h|NGUYỄN HỮU CHÍ
+L|BMW 520I|51L-053.23|2023|1850|20.35|.5307|2025-02-27|12|h|TRỊNH THỊ THU THUỶ
+L|KIA CARNIVAL|51K-178.06|2022|962|10.582|.9434|2025-03-15|12|h|CTY CP KỸ THUẬT ĐIỆN TOÀN CẦU
+L|FORD EVEREST|51H-916.59|2021|800|8.8|.9434|2025-04-26|12|h|CTY CP KỸ THUẬT ĐIỆN TOÀN CẦU
+L|Ô TÔ CON|17A-075.63|2017|530|6.5|0|2025-04-10|12|h|NGUYỄN HUY GIẢNG
+L|NISSAN NAVARA|51D-35306|2019|450|5.5|0|2025-05-25|12|h|CTY VIDAN
+L|KIA SPORTAGE|51K-708.50|2022|900|10.9|.5307|2025-06-05|11|h|VŨ BÌNH NGUYÊN
+L|ISUZU MU-X|51H-757.55|2020|650|6.63|.9434|2025-06-01|12|h|LÊ ĐÌNH HIẾU
+L|MERCEDES-BENZ|51K-368.24|2022|1250|16.25|.5307|2025-08-14|12|h|PHẠM TRẦN THÁI
+L|BMW 520I|50L-999.00|2025|2649|26.49|.5307|2025-08-20|12|h|LÝ ĐOÀN HUY
+L|KIA CARNIVAL 2.2 AT|51K-401.64|2022|970|11.64|0|2025-08-19|12|h|ÔNG DUY TÔNG`;
+const SN={D:"A Dũng",T:"C Thi",N:"Minh Nhật",L:"Linh"},ST={c:"Còn hiệu lực",w:"Sắp hết hạn",h:"Đã hết hạn",r:"Rớt",b:"Bán xe"};
 const NOW=new Date();NOW.setHours(0,0,0,0);
 const eff=(s,e)=>{if(s!="c"&&s!="h")return s;const n=Math.ceil((e-NOW)/864e5);return n<0?"h":n<=30?"w":"c"};
-let D=[];const prep=r=>{const s=new Date(r.s+"T00:00:00"),e=new Date(r.e+"T00:00:00");return Object.assign(r,{s,e,tong:r.vcx+r.td,st:eff(r.st,e),days:Math.ceil((e-NOW)/864e5)})};
+const D=RAW.split("\n").map((l,i)=>{const p=l.split("|");const s=new Date(p[7]),e=new Date(s);e.setMonth(e.getMonth()+ +p[8]);
+return{id:"HD"+String(i+1).padStart(3,"0"),sale:SN[p[0]],xe:p[1],bs:p[2]||"—",nam:+p[3],gt:+p[4],vcx:+p[5],td:+p[6],tong:+p[5]+ +p[6],s,e,st:eff(p[9],e),kh:p[10],days:Math.ceil((e-NOW)/864e5)}});
 const $=id=>document.getElementById(id),vnd=m=>Math.round(m*1e6).toLocaleString("vi-VN"),ty=m=>(m/1000).toLocaleString("vi-VN",{maximumFractionDigits:2})+" tỷ",tr=m=>m.toLocaleString("vi-VN",{maximumFractionDigits:1})+" tr";
 const dt=d=>d.toLocaleDateString("vi-VN"),sum=(a,k)=>a.reduce((x,y)=>x+y[k],0);
 const line=x=>{x=x.toUpperCase();for(const k of["PANAMERA","CAYENNE","MACAN","TAYCAN","718","911"])if(x.includes(k))return k[0]+k.slice(1).toLowerCase();return x.includes("PORSCHE")?"Porsche khác":"Hãng khác"};
@@ -87,7 +155,7 @@ const mo=group(d=>d.s.getFullYear()+"-"+String(d.s.getMonth()+1).padStart(2,"0")
 bars("c2",mo.map(r=>[r[0].slice(5)+"/"+r[0].slice(2,4),r[1]]),tr);
 bars("c3",group(d=>ST[d.st],d=>1).sort((a,b)=>b[1]-a[1]),v=>v+" HĐ",1)}
 function sales(){const col={c:"#0a7a3d",w:"#c25400",h:"#9a9ca0",r:"#d5001c",b:"#b26a00"};
-$("sl").innerHTML=[...new Set(D.map(d=>d.sale))].map(n=>{const a=D.filter(d=>d.sale==n);
+$("sl").innerHTML=Object.values(SN).map(n=>{const a=D.filter(d=>d.sale==n);
 return`<div class="card" onclick="go('${n}')"><span class="lbl">Sale phụ trách</span><h3>${n}</h3>
 <div class="stack">${Object.keys(ST).map(k=>`<i style="width:${a.filter(d=>d.st==k).length/a.length*100}%;background:${col[k]}"></i>`).join("")}</div>
 <div class="row2"><span>Số hợp đồng</span><b>${a.length}</b></div><div class="row2"><span>Giá trị xe</span><b>${ty(sum(a,"gt"))}</b></div><div class="row2"><span>Tổng phí BH</span><b>${ty(sum(a,"tong"))}</b></div>
@@ -95,7 +163,7 @@ return`<div class="card" onclick="go('${n}')"><span class="lbl">Sale phụ trác
 const cols=[["id","Mã HĐ"],["sale","Sale"],["xe","Hiệu xe"],["bs","Biển số"],["gt","Giá trị xe","n"],["tong","Tổng phí BH","n"],["e","Hiệu lực đến"],["st","Tình trạng"],["kh","Khách hàng"]];
 let sk="id",sd=1;$("th").innerHTML=cols.map(c=>`<th data-k="${c[0]}" class="${c[2]||""}">${c[1]}</th>`).join("");
 $("th").onclick=e=>{const k=e.target.dataset.k;if(!k)return;sd=sk==k?-sd:1;sk=k;table()};
-const fillSel=()=>{const v=$("fs").value;$("fs").innerHTML='<option value="">Tất cả sale</option>'+[...new Set(D.map(d=>d.sale))].map(n=>`<option>${n}</option>`).join("");$("fs").value=v};
+$("fs").innerHTML='<option value="">Tất cả sale</option>'+Object.values(SN).map(n=>`<option>${n}</option>`).join("");
 $("ft").innerHTML='<option value="">Tất cả tình trạng</option>'+Object.entries(ST).map(([k,v])=>`<option value="${k}">${v}</option>`).join("");
 ["q","fs","ft"].forEach(i=>$(i).oninput=table);
 function table(){const q=$("q").value.toLowerCase(),s=$("fs").value,t=$("ft").value;
@@ -103,20 +171,16 @@ const a=D.filter(d=>(!s||d.sale==s)&&(!t||d.st==t)&&(!q||(d.id+d.bs+d.kh+d.xe).t
 $("tb").innerHTML=a.map(d=>`<tr class="row${d.st=="w"?" soon":""}" onclick="open1('${d.id}')"><td>${d.id}</td><td>${d.sale}</td><td>${d.xe}</td><td>${d.bs}</td><td class="n">${vnd(d.gt)}</td><td class="n">${vnd(d.tong)}</td><td>${dt(d.e)}</td><td>${tag(d.st)}</td><td>${d.kh}</td></tr>`).join("");
 $("cnt").textContent=a.length+" hợp đồng · Tổng phí "+vnd(sum(a,"tong"))+" VNĐ"}
 function open1(id){const d=D.find(x=>x.id==id);const r=(k,v)=>`<div class="row2"><span>${k}</span><b style="text-align:right">${v}</b></div>`;
-$("dr").innerHTML=`<button class="x" onclick="$('dr').classList.remove('o')" aria-label="Đóng">×</button><span class="lbl">${d.id} · ${d.sale}</span><h3>${d.xe}</h3>${tag(d.st)}<div style="margin-top:20px">${r("Chủ xe / Khách hàng",d.kh)}${r("Biển số",d.bs)}${r("Năm SX",d.nam)}${r("Giá trị xe",vnd(d.gt)+" đ")}${r("Phí vật chất xe",vnd(d.vcx)+" đ")}${r("Phí TNDS",vnd(d.td)+" đ")}${r("Tổng phí BH",vnd(d.tong)+" đ")}${r("Hiệu lực từ",dt(d.s))}${r("Hiệu lực đến",dt(d.e))}${r("Số khung",d.sk||"—")}${r("Số máy",d.sm||"—")}${r("Điều khoản BS",d.bsx||"—")}${r("Địa chỉ",d.dc||"—")}${r("Ghi chú / Ngân hàng",d.gc||"—")}</div>`;$("dr").classList.add("o")}
-function go(n){$("fs").value=n;show("contracts")}
-function route(){show(location.hash.slice(1))}
-function show(h){const v=["overview","sales","contracts"].includes(h)?h:"overview";
+$("dr").innerHTML=`<button class="x" onclick="$('dr').classList.remove('o')" aria-label="Đóng">×</button><span class="lbl">${d.id} · ${d.sale}</span><h3>${d.xe}</h3>${tag(d.st)}<div style="margin-top:20px">${r("Chủ xe / Khách hàng",d.kh)}${r("Biển số",d.bs)}${r("Năm SX",d.nam)}${r("Giá trị xe",vnd(d.gt)+" đ")}${r("Phí vật chất xe",vnd(d.vcx)+" đ")}${r("Phí TNDS",vnd(d.td)+" đ")}${r("Tổng phí BH",vnd(d.tong)+" đ")}${r("Hiệu lực từ",dt(d.s))}${r("Hiệu lực đến",dt(d.e))}</div>`;$("dr").classList.add("o")}
+function go(n){$("fs").value=n;location.hash="contracts"}
+function route(){const h=location.hash.slice(1),v=["overview","sales","contracts"].includes(h)?h:"overview";
 document.querySelectorAll(".v").forEach(e=>e.classList.toggle("on",e.id==v));document.querySelectorAll("nav a").forEach(a=>a.classList.toggle("on",a.dataset.v==v));$("dr").classList.remove("o");table()}
 function warn(){const a=D.filter(d=>d.st=="w").sort((x,y)=>x.days-y.days),x=D.filter(d=>d.st=="h").length;
 $("wn").innerHTML=a.length?`<div class="warn"><b class="sx">⚠ ${a.length} xe sắp hết hạn trong 30 ngày tới</b>${a.map(d=>`<div class="row2" style="cursor:pointer" onclick="open1('${d.id}')"><span>${d.id} · ${d.xe} · ${d.bs} · ${d.kh}</span><b>${d.days==0?"Hết hạn hôm nay":"Còn "+d.days+" ngày"} (${dt(d.e)})</b></div>`).join("")}</div>`:`<div class="warn ok"><b>Không có xe nào sắp hết hạn trong 30 ngày tới</b><div class="lbl" style="margin-top:6px">Cập nhật ${dt(NOW)} · ${x} hợp đồng đã quá hạn</div></div>`}
 let tm="auto";try{tm=localStorage.getItem("tm")||"auto"}catch(e){}
 function setTm(){const r=document.documentElement;tm=="auto"?r.removeAttribute("data-theme"):r.setAttribute("data-theme",tm);$("tg").textContent={auto:"◐ Tự động",light:"☀ Sáng",dark:"☾ Tối"}[tm]}
 $("tg").onclick=()=>{tm={auto:"light",light:"dark",dark:"auto"}[tm];try{localStorage.setItem("tm",tm)}catch(e){}setTm()};setTm();
-function build(rows){D=rows.map(prep);fillSel();overview();warn();sales();table();$("ld").textContent="Cập nhật "+new Date().toLocaleString("vi-VN")}
-function load(){$("ld").textContent="Đang tải dữ liệu từ Google Sheet…";google.script.run.withSuccessHandler(build).withFailureHandler(e=>{$("ld").textContent="Lỗi tải dữ liệu: "+(e.message||e)}).getData()}
-document.querySelectorAll("nav a").forEach(a=>a.onclick=e=>{e.preventDefault();show(a.dataset.v)});
-addEventListener("hashchange",route);route();load();
+overview();warn();sales();addEventListener("hashchange",route);route();
 </script>
 </body>
 </html>
