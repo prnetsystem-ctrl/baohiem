@@ -1598,14 +1598,17 @@ async function postToAppsScript(apiUrl, payload){
     body: JSON.stringify(payload)
   });
   const text = await res.text();
+  let json;
   try {
-    const json = JSON.parse(text);
-    if (!json.ok) throw new Error(json.error || "Ghi dữ liệu thất bại");
-    return json;
+    json = JSON.parse(text);
   } catch(e) {
-    if (res.ok) return { ok: true };
+    if (/<!DOCTYPE|<html/i.test(text)) {
+      throw new Error("Apps Script chưa được cấp quyền Google Drive hoặc chưa triển khai Phiên bản mới.");
+    }
     throw new Error("Phản hồi không hợp lệ từ máy chủ: " + text.slice(0, 120));
   }
+  if (!json || !json.ok) throw new Error((json && json.error) || "Ghi dữ liệu thất bại");
+  return json;
 }
 
 async function submitContract(ev){
@@ -1670,9 +1673,10 @@ async function submitContract(ev){
         mimeType: fileObj.type || "application/octet-stream",
         base64
       });
-      if (upRes && upRes.fileUrl) {
-        contractLink = upRes.fileUrl;
+      if (!upRes || !upRes.fileUrl) {
+        throw new Error("Tải file lên Drive thất bại (không nhận được link file). Hãy kiểm tra quyền Drive trong Apps Script.");
       }
+      contractLink = upRes.fileUrl;
     }
 
     const row22 = [
