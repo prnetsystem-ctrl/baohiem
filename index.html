@@ -59,13 +59,14 @@ td{padding:12px 14px;border-top:1px solid var(--line)}tr.row{cursor:pointer}tr.r
 .sales h3{margin:6px 0 16px;font-size:22px;font-weight:600}
 .row2{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:13px;padding:6px 0;border-top:1px solid var(--line)}
 .stack{display:flex;height:6px;margin:16px 0 6px;background:var(--soft)}.stack i{display:block}
-#dr{position:fixed;inset:0 0 0 auto;width:min(460px,100%);background:var(--bg);border-left:1px solid var(--line);padding:calc(28px + env(safe-area-inset-top,0px)) 28px 28px;overflow:auto;transform:translateX(100%);transition:transform .25s;z-index:9}
+#dr{position:fixed;inset:0 0 0 auto;width:min(500px,100%);background:var(--bg);border-left:1px solid var(--line);padding:calc(28px + env(safe-area-inset-top,0px)) 28px 28px;overflow:auto;transform:translateX(100%);transition:transform .25s;z-index:9}
 #dr.o{transform:none}#dr h3{font-size:22px;margin:8px 0 4px}#dr .x{float:right;background:none;border:0;font-size:26px;color:var(--fg);cursor:pointer;line-height:1}
 .tg{background:none;border:1px solid var(--line);color:var(--fg);padding:10px 14px;font-size:12px;cursor:pointer;border-radius:2px;white-space:nowrap}
+.tg:hover{border-color:var(--fg)}
 .warn{border:1px solid var(--red);border-left-width:6px;padding:18px 22px;margin:0 0 28px}.warn.ok{border-color:var(--line);border-left-color:var(--green)}.sx{color:var(--red)}tr.soon td{background:rgba(213,0,28,.08)}
 .v{display:none}.v.on{display:block}
 footer{border-top:1px solid var(--line);padding:24px 32px;font-size:12px;color:var(--mut);display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;align-items:center}
-/* Nút gửi Zalo, Tái tục & Sửa tối giản đồng bộ thiết kế */
+/* Nút gửi Zalo, Tái tục, Sửa & Xóa tối giản đồng bộ thiết kế */
 .st-wrap{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
 .zgrp{display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap}
 .zbtn{background:none;border:1px solid #0068ff;color:#0068ff;padding:2px 8px;font-size:11px;letter-spacing:.03em;cursor:pointer;border-radius:2px;white-space:nowrap;font-family:inherit;line-height:1.45;transition:background .15s,color .15s}
@@ -76,8 +77,17 @@ footer{border-top:1px solid var(--line);padding:24px 32px;font-size:12px;color:v
 .ebtn:hover{border-color:var(--fg);background:var(--fg);color:var(--bg)}
 .rbtn{border-color:var(--green);color:var(--green)}
 .rbtn:hover{border-color:var(--green);background:var(--green);color:#fff}
+.dbtn{border-color:var(--red);color:var(--red)}
+.dbtn:hover{border-color:var(--red);background:var(--red);color:#fff}
 .warn-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
 .sale-note{color:var(--mut);font-size:12px;white-space:nowrap}
+/* Danh sách Quản lý Sale trong ngăn kéo */
+.sm-list{margin-top:14px;border-top:1px solid var(--line)}
+.sm-item{padding:12px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.sm-info{min-width:0;flex:1}
+.sm-name{font-weight:600;font-size:14px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.sm-meta{font-size:12px;color:var(--mut);margin-top:3px;line-height:1.45;word-break:break-word}
+.sm-act{display:flex;gap:6px;flex-shrink:0}
 /* Toast thông báo */
 #toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,16px);background:var(--fg);color:var(--bg);padding:11px 18px;font-size:13px;border-radius:2px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:20;max-width:min(92vw,560px);text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.22)}
 #toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
@@ -154,6 +164,7 @@ footer{border-top:1px solid var(--line);padding:24px 32px;font-size:12px;color:v
       <h2>Danh mục Sale</h2>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="tg" onclick="loadData(true)" title="Cập nhật lại dữ liệu từ Google Sheet">↻ Đồng bộ</button>
+        <button class="tg" onclick="openManageSales()" title="Sửa thông tin hoặc xóa nhân viên Sale">⚙ Quản lý Sale</button>
         <button class="cta-green" onclick="openAddSale()" title="Thêm nhân viên Sale mới">+ Thêm Sale</button>
       </div>
     </div>
@@ -190,10 +201,9 @@ footer{border-top:1px solid var(--line);padding:24px 32px;font-size:12px;color:v
 </footer>
 
 <script>
-// ================= CẤU HÌNH GOOGLE SHEET =================
+// ================= CẤU HÌNH GOOGLE SHEET & APPS SCRIPT =================
 const SHEET_ID = "1u8a8dhuGP6Ha1c4sOAuocIqyYw1WUPLSculjBeEORJg";
 const SHEET_GID = "1003";
-// Dán URL Web App (/exec) vào đây để dùng cố định trên mọi trình duyệt & thiết bị mới
 const DEFAULT_APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyKtunpjHqUKDCGXVSoEZrRZGTBzDFxTVqlWlBHKIrwsUcXcXbzwwcifoq5_B_8OmHX7Q/exec";
 
 const LS_API_KEY = "bhx_apps_script_url_v1";
@@ -201,6 +211,7 @@ const LS_PENDING_KEY = "bhx_pending_rows_v1";
 const LS_PENDING_SALES_KEY = "bhx_pending_sales_v1";
 const LS_RECENT_ROWS_KEY = "bhx_recent_rows_v1";
 const LS_RECENT_SALES_KEY = "bhx_recent_sales_v1";
+const LS_DELETED_SALES_KEY = "bhx_deleted_sales_v1";
 const LS_PHONES_KEY = "bhx_zalo_phones_v1";
 
 function lsGet(k, def){ try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch(e){ return def; } }
@@ -217,7 +228,7 @@ function lsSet(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(
 })();
 
 function getApiUrl(){
-  try { return localStorage.getItem(LS_API_KEY) || DEFAULT_APPS_SCRIPT_URL; }
+  try { return DEFAULT_APPS_SCRIPT_URL || localStorage.getItem(LS_API_KEY) || ""; }
   catch(e){ return DEFAULT_APPS_SCRIPT_URL; }
 }
 const getPending = () => lsGet(LS_PENDING_KEY, []);
@@ -242,16 +253,35 @@ function getRecentRows(){
   const now = Date.now();
   return lsGet(LS_RECENT_ROWS_KEY, []).filter(x => now - x.ts < 600000);
 }
-function addRecentSale(saleObj){
+function addRecentSale(saleObj, oldKey){
   const now = Date.now();
   const key = normSale(saleObj.name);
-  const list = lsGet(LS_RECENT_SALES_KEY, []).filter(x => now - x.ts < 600000 && normSale(x.sale.name) !== key);
-  list.push({ ts: now, sale: saleObj });
+  const ok = normSale(oldKey || saleObj.name);
+  const list = lsGet(LS_RECENT_SALES_KEY, []).filter(x => now - x.ts < 600000 && normSale(x.sale.name) !== key && normSale(x.sale.name) !== ok);
+  list.push({ ts: now, sale: saleObj, oldKey: ok });
   lsSet(LS_RECENT_SALES_KEY, list);
+  // Gỡ khỏi danh sách vừa xóa nếu trùng
+  const dels = lsGet(LS_DELETED_SALES_KEY, []).filter(x => now - x.ts < 600000 && x.key !== key);
+  lsSet(LS_DELETED_SALES_KEY, dels);
 }
 function getRecentSales(){
   const now = Date.now();
-  return lsGet(LS_RECENT_SALES_KEY, []).filter(x => now - x.ts < 600000).map(x => x.sale);
+  return lsGet(LS_RECENT_SALES_KEY, []).filter(x => now - x.ts < 600000);
+}
+function markDeletedSale(name){
+  const now = Date.now();
+  const key = normSale(name);
+  const rec = lsGet(LS_RECENT_SALES_KEY, []).filter(x => normSale(x.sale.name) !== key && x.oldKey !== key);
+  lsSet(LS_RECENT_SALES_KEY, rec);
+  const ps = getPendingSales().filter(s => normSale(s.name) !== key);
+  setPendingSales(ps);
+  const dels = lsGet(LS_DELETED_SALES_KEY, []).filter(x => now - x.ts < 600000 && x.key !== key);
+  dels.push({ ts: now, key });
+  lsSet(LS_DELETED_SALES_KEY, dels);
+}
+function getDeletedSaleKeys(){
+  const now = Date.now();
+  return new Set(lsGet(LS_DELETED_SALES_KEY, []).filter(x => now - x.ts < 600000).map(x => x.key));
 }
 
 // ================= TIỆN ÍCH ĐỊNH DẠNG & TÌM KIẾM LINH HOẠT =================
@@ -597,7 +627,7 @@ function zaloButtonsHtml(id){
 let D = [];
 let loadSource = "";
 let isLoading = false;
-let ovPick = null; // { chart: 'c1'|'c2'|'c3', key: string, label: string }
+let ovPick = null;
 
 function getRecordYear(d){
   if (d.s instanceof Date && !isNaN(d.s)) return String(d.s.getFullYear());
@@ -666,7 +696,7 @@ function rowToSale(cells){
   const str = i => String((cells[i] && (cells[i].f != null ? cells[i].f : cells[i].v)) ?? "").trim();
   const code = str(0);
   const name = normSale(str(1));
-  if (!name || /^TÊN SALE$/i.test(name)) return null;
+  if (!name || /^TÊN SALE$/i.test(name) || /^TỔNG|^TOTAL/i.test(name)) return null;
   return {
     code,
     name,
@@ -739,12 +769,21 @@ async function fetchFromAppsScript(url){
 }
 
 function mergeCatalog(remoteSales, contracts){
+  const deleted = getDeletedSaleKeys();
   const map = new Map();
-  const put = (s) => {
+  const put = (s, overwrite) => {
     const k = normSale(s.name);
-    if (!k) return;
+    if (!k || deleted.has(k)) return;
     const prev = map.get(k) || {};
-    map.set(k, {
+    map.set(k, overwrite ? {
+      code: s.code || prev.code || "",
+      name: k,
+      fullName: s.fullName || k,
+      phone: s.phone != null ? s.phone : (prev.phone || ""),
+      unit: s.unit != null ? s.unit : (prev.unit || ""),
+      rate: s.rate || prev.rate || 0.01,
+      status: s.status || prev.status || "Đang làm việc"
+    } : {
       code: s.code || prev.code || "",
       name: k,
       fullName: s.fullName || prev.fullName || k,
@@ -754,12 +793,16 @@ function mergeCatalog(remoteSales, contracts){
       status: s.status || prev.status || "Đang làm việc"
     });
   };
-  (remoteSales || []).forEach(put);
-  getRecentSales().forEach(put);
-  getPendingSales().forEach(put);
+  (remoteSales || []).forEach(s => put(s, false));
+  getRecentSales().forEach(item => {
+    if (item.oldKey && item.oldKey !== normSale(item.sale.name)) map.delete(item.oldKey);
+    put(item.sale, true);
+  });
+  getPendingSales().forEach(s => put(s, true));
   (contracts || []).forEach(d => {
-    if (d.sale && d.sale !== "CHƯA PHÂN BỔ" && !map.has(normSale(d.sale))) {
-      put({ name: d.sale, fullName: d.sale });
+    const k = normSale(d.sale);
+    if (k && k !== "CHƯA PHÂN BỔ" && !map.has(k) && !deleted.has(k)) {
+      put({ name: k, fullName: k }, false);
     }
   });
   SALES_CATALOG = Array.from(map.values());
@@ -851,7 +894,6 @@ async function loadData(showToastFlag, silent){
 }
 
 // ================= VẼ GIAO DIỆN & CLICK BIỂU ĐỒ LIỆT KÊ DỮ LIỆU =================
-// rows: [[label, value, key], ...]
 function bars(el, rows, fmt, red){
   if (!rows.length) { $(el).innerHTML = `<div class="lbl" style="margin-top:12px">Chưa có dữ liệu</div>`; return; }
   const m = Math.max(...rows.map(r => r[1])) || 1;
@@ -988,7 +1030,7 @@ function sales(){
   $("sl").innerHTML = list.map(n => {
     const a = F.filter(d => normSale(d.sale) === n);
     const meta = SALES_CATALOG.find(s => normSale(s.name) === n);
-    const sub = [meta && meta.code, meta && meta.phone].filter(Boolean).join(" · ");
+    const sub = [meta && meta.code, meta && meta.phone, meta && meta.status && meta.status !== "Đang làm việc" ? meta.status : ""].filter(Boolean).join(" · ");
     return `<div class="card" onclick="go('${esc(n).replace(/'/g,"\\'")}')">
       <span class="lbl">Sale phụ trách${sub ? " · "+esc(sub) : ""}</span><h3>${esc(n)}</h3>
       <div class="stack">${Object.keys(ST).map(k => `<i style="width:${a.length ? (a.filter(d=>d.st===k).length/a.length*100) : 0}%;background:${col[k]}"></i>`).join("")}</div>
@@ -1121,16 +1163,7 @@ function warn(){
     : `<div class="warn ok"><b>Không có xe nào sắp hết hạn trong 30 ngày tới</b><div class="lbl" style="margin-top:6px">Cập nhật ${dt(NOW)} · ${x} hợp đồng đã quá hạn</div></div>`;
 }
 
-// ================= THÊM / SỬA / TÁI TỤC HỢP ĐỒNG & THÊM SALE =================
-function nextContractId(){
-  let maxN = 0;
-  D.forEach(d => {
-    const m = String(d.id).match(/^HD(\d+)$/i);
-    if (m) maxN = Math.max(maxN, parseInt(m[1], 10));
-  });
-  return "HD" + String(maxN + 1).padStart(3, "0");
-}
-
+// ================= QUẢN LÝ SALE (THÊM / SỬA / XÓA ĐỒNG BỘ DANH MỤC SALE) =================
 function nextSaleCode(){
   let maxN = 0;
   SALES_CATALOG.forEach(s => {
@@ -1138,6 +1171,205 @@ function nextSaleCode(){
     if (m) maxN = Math.max(maxN, parseInt(m[1], 10));
   });
   return "S" + String(maxN + 1).padStart(2, "0");
+}
+
+function openManageSales(filterText){
+  const q = String(filterText || "").trim();
+  const qNorm = stripAccents(q);
+  const list = SALES_CATALOG.filter(s => {
+    if (!qNorm) return true;
+    const hay = stripAccents([s.code, s.name, s.fullName, s.phone, s.unit, s.status].join(" "));
+    return hay.includes(qNorm);
+  });
+
+  const rowsHtml = list.length ? list.map(s => {
+    const safeKey = esc(s.name).replace(/'/g, "\\'");
+    const countHd = D.filter(d => normSale(d.sale) === normSale(s.name)).length;
+    const ratePct = s.rate ? ((s.rate * 100).toLocaleString("vi-VN", {maximumFractionDigits: 2}) + "%") : "1%";
+    const stCls = (s.status || "").toLowerCase().includes("nghỉ") ? "h" : "c";
+    return `<div class="sm-item">
+      <div class="sm-info">
+        <div class="sm-name">
+          <span>${esc(s.name)}</span>
+          ${s.code ? `<span class="lbl">${esc(s.code)}</span>` : ""}
+          <span class="tag ${stCls}">${esc(s.status || "Đang làm việc")}</span>
+        </div>
+        <div class="sm-meta">
+          ${s.fullName && normSale(s.fullName) !== normSale(s.name) ? esc(s.fullName) + " · " : ""}
+          ${s.phone ? "SĐT: " + esc(s.phone) + " · " : ""}
+          Tỷ lệ: ${ratePct} · ${countHd} HĐ
+          ${s.unit ? "<br>" + esc(s.unit) : ""}
+        </div>
+      </div>
+      <div class="sm-act">
+        <button type="button" class="ebtn" onclick="openSaleForm('${safeKey}')">Sửa</button>
+        <button type="button" class="ebtn dbtn" onclick="deleteSaleItem('${safeKey}')">Xóa</button>
+      </div>
+    </div>`;
+  }).join("") : `<div class="msg" style="margin-top:14px">Không tìm thấy Sale phù hợp.</div>`;
+
+  $("dr").innerHTML = `<button class="x" onclick="$('dr').classList.remove('o')" aria-label="Đóng">×</button>
+    <span class="lbl">Sheet Danh mục Sale · ${SALES_CATALOG.length} nhân sự</span>
+    <h3>Quản lý Sale</h3>
+    <div style="display:flex;gap:8px;margin-top:14px">
+      <input id="smSearch" placeholder="Tìm tên, mã, SĐT Sale…" value="${esc(q)}" oninput="openManageSales(this.value)" style="min-width:0;padding:8px 11px;font-size:13px">
+      <button type="button" class="cta-green" onclick="openSaleForm(null)" style="padding:8px 12px">+ Thêm</button>
+    </div>
+    <div id="smMsg"></div>
+    <div class="sm-list">${rowsHtml}</div>`;
+
+  $("dr").classList.add("o");
+  if (q && $("smSearch")) {
+    const inp = $("smSearch");
+    inp.focus();
+    inp.setSelectionRange(inp.value.length, inp.value.length);
+  }
+}
+
+function openSaleForm(saleKey){
+  const rec = saleKey ? SALES_CATALOG.find(s => normSale(s.name) === normSale(saleKey)) : null;
+  const isEdit = Boolean(rec);
+  const s = rec || {
+    code: nextSaleCode(),
+    name: "",
+    fullName: "",
+    phone: "",
+    unit: "TT Porsche SG",
+    rate: 0.01,
+    status: "Đang làm việc"
+  };
+  const stVal = s.status || "Đang làm việc";
+
+  $("dr").innerHTML = `<button class="x" onclick="$('dr').classList.remove('o')" aria-label="Đóng">×</button>
+    <span class="lbl">Danh mục Sale${isEdit && s.code ? " · " + esc(s.code) : ""}</span>
+    <h3>${isEdit ? "Sửa thông tin Sale" : "Thêm Sale mới"}</h3>
+    <form class="fg" onsubmit="submitSale(event)">
+      <input type="hidden" name="mode" value="${isEdit ? "edit" : "add"}">
+      <input type="hidden" name="oldCode" value="${isEdit ? esc(s.code) : ""}">
+      <input type="hidden" name="oldName" value="${isEdit ? esc(s.name) : ""}">
+      <div><label>Mã Sale</label><input name="code" value="${esc(s.code || nextSaleCode())}"></div>
+      <div><label>Tên Sale *</label><input name="name" required value="${esc(s.name)}" placeholder="VD: MINH KHÔI"></div>
+      <div class="full"><label>Họ tên đầy đủ</label><input name="fullName" value="${esc(s.fullName)}" placeholder="Họ và tên đầy đủ"></div>
+      <div><label>Số điện thoại</label><input name="phone" value="${esc(s.phone)}" placeholder="VD: 0901234567"></div>
+      <div><label>Tỷ lệ mặc định (0.01 = 1%)</label><input name="rate" type="number" step="0.0001" min="0" value="${Number(s.rate)||0.01}"></div>
+      <div class="full"><label>Đơn vị / Địa chỉ</label><input name="unit" value="${esc(s.unit)}" placeholder="TT Porsche SG..."></div>
+      <div class="full"><label>Trạng thái</label>
+        <select name="status">
+          <option value="Đang làm việc"${stVal==="Đang làm việc"?" selected":""}>Đang làm việc</option>
+          <option value="Tạm nghỉ"${stVal==="Tạm nghỉ"?" selected":""}>Tạm nghỉ</option>
+          <option value="Đã nghỉ việc"${stVal==="Đã nghỉ việc"?" selected":""}>Đã nghỉ việc</option>
+        </select>
+      </div>
+      <div class="full factions">
+        <button type="submit" class="cta-green" id="btnSaveSale" style="flex:1">${isEdit ? "Lưu thay đổi & Đồng bộ" : "Lưu & Đồng bộ Sale"}</button>
+        <button type="button" class="tg" onclick="openManageSales()">Danh sách</button>
+      </div>
+      <div class="full" id="fSaleMsg"></div>
+    </form>`;
+  $("dr").classList.add("o");
+}
+
+function openAddSale(){ openSaleForm(null); }
+
+async function submitSale(ev){
+  ev.preventDefault();
+  const fd = new FormData(ev.target);
+  const g = k => String(fd.get(k) || "").trim();
+  const isEdit = g("mode") === "edit";
+  const oldCode = g("oldCode");
+  const oldName = normSale(g("oldName"));
+  const name = normSale(g("name"));
+  const phone = normPhone(g("phone"));
+  const saleObj = {
+    code: g("code") || oldCode || nextSaleCode(),
+    name,
+    fullName: g("fullName") || g("name"),
+    phone,
+    unit: g("unit") || "TT Porsche SG",
+    rate: Number(g("rate")) || 0.01,
+    status: g("status") || "Đang làm việc"
+  };
+
+  if (phone) savePhone("sale:" + name, phone);
+  const btn = $("btnSaveSale"), msg = $("fSaleMsg"), apiUrl = getApiUrl();
+
+  const applyLocalSale = () => {
+    const nextCat = SALES_CATALOG.filter(s => normSale(s.name) !== oldName && normSale(s.name) !== name);
+    nextCat.push(saleObj);
+    mergeCatalog(nextCat, D);
+    renderAll();
+  };
+
+  if (!apiUrl) {
+    const ps = getPendingSales().filter(s => normSale(s.name) !== oldName && normSale(s.name) !== name);
+    ps.push(saleObj);
+    setPendingSales(ps);
+    applyLocalSale();
+    msg.innerHTML = `<div class="msg ok">${isEdit ? "Đã cập nhật Sale" : "Đã thêm Sale mới"} <b>${esc(name)}</b>.</div>`;
+    setTimeout(() => openManageSales(), 700);
+    return;
+  }
+
+  const origTxt = btn.textContent;
+  btn.disabled = true; btn.textContent = "Đang đồng bộ…";
+  msg.innerHTML = "";
+  try {
+    await postToAppsScript(apiUrl, isEdit ? {
+      action: "updateSale",
+      oldCode,
+      oldName,
+      sale: saleObj
+    } : {
+      action: "appendSale",
+      sale: saleObj
+    });
+    addRecentSale(saleObj, isEdit ? oldName : name);
+    applyLocalSale();
+    msg.innerHTML = `<div class="msg ok">${isEdit ? "Đã cập nhật Sale" : "Đã thêm Sale mới"} <b>${esc(name)}</b> và đồng bộ Sheet!</div>`;
+    setTimeout(() => { openManageSales(); loadData(false, true); }, 700);
+  } catch(err) {
+    msg.innerHTML = `<div class="msg err">Lỗi đồng bộ: ${esc(err.message)}</div>`;
+    btn.disabled = false; btn.textContent = origTxt;
+  }
+}
+
+async function deleteSaleItem(saleName){
+  const key = normSale(saleName);
+  const rec = SALES_CATALOG.find(s => normSale(s.name) === key);
+  if (!rec) return;
+  const countHd = D.filter(d => normSale(d.sale) === key).length;
+  const note = countHd
+    ? `\n(Lưu ý: Sale này đang có ${countHd} hợp đồng — các hợp đồng vẫn được giữ nguyên, chỉ xóa dòng khỏi Danh mục Sale.)`
+    : "";
+  if (!window.confirm(`Xác nhận xóa Sale "${rec.name}"${rec.code ? " ("+rec.code+")" : ""} khỏi Danh mục Sale?${note}`)) return;
+
+  const msgEl = $("smMsg");
+  const apiUrl = getApiUrl();
+  if (msgEl) msgEl.innerHTML = `<div class="msg">Đang xóa <b>${esc(rec.name)}</b> khỏi Google Sheet…</div>`;
+
+  try {
+    if (apiUrl) {
+      await postToAppsScript(apiUrl, { action: "deleteSale", code: rec.code, name: rec.name });
+    }
+    markDeletedSale(rec.name);
+    SALES_CATALOG = SALES_CATALOG.filter(s => normSale(s.name) !== key);
+    renderAll();
+    openManageSales();
+    showToast(`Đã xóa Sale <b>${esc(rec.name)}</b> khỏi Danh mục Sale.`, 2800);
+    setTimeout(() => loadData(false, true), 800);
+  } catch(err) {
+    if (msgEl) msgEl.innerHTML = `<div class="msg err">Lỗi xóa Sale: ${esc(err.message)}</div>`;
+  }
+}
+
+// ================= THÊM / SỬA / TÁI TỤC HỢP ĐỒNG =================
+function nextContractId(){
+  let maxN = 0;
+  D.forEach(d => {
+    const m = String(d.id).match(/^HD(\d+)$/i);
+    if (m) maxN = Math.max(maxN, parseInt(m[1], 10));
+  });
+  return "HD" + String(maxN + 1).padStart(3, "0");
 }
 
 function cleanDash(v){ return (v && v !== "—") ? v : ""; }
@@ -1292,26 +1524,6 @@ function openRenew(ev, id){
   if (rec) openContractForm(rec, "renew");
 }
 
-function openAddSale(){
-  $("dr").innerHTML = `<button class="x" onclick="$('dr').classList.remove('o')" aria-label="Đóng">×</button>
-    <span class="lbl">Danh mục Sale</span>
-    <h3>Thêm Sale mới</h3>
-    <form class="fg" onsubmit="submitSale(event)">
-      <div><label>Mã Sale</label><input name="code" value="${esc(nextSaleCode())}"></div>
-      <div><label>Tên Sale *</label><input name="name" required placeholder="VD: MINH KHÔI"></div>
-      <div class="full"><label>Họ tên đầy đủ</label><input name="fullName" placeholder="Họ và tên đầy đủ"></div>
-      <div><label>Số điện thoại Zalo</label><input name="phone" placeholder="VD: 0901234567"></div>
-      <div><label>Tỷ lệ mặc định</label><input name="rate" type="number" step="0.001" value="0.01"></div>
-      <div class="full"><label>Đơn vị / Địa chỉ</label><input name="unit" value="TT Porsche SG"></div>
-      <div class="full factions">
-        <button type="submit" class="cta-green" id="btnSaveSale" style="flex:1">Lưu &amp; Đồng bộ Sale</button>
-        <button type="button" class="tg" onclick="$('dr').classList.remove('o')">Hủy</button>
-      </div>
-      <div class="full" id="fSaleMsg"></div>
-    </form>`;
-  $("dr").classList.add("o");
-}
-
 async function postToAppsScript(apiUrl, payload){
   const res = await fetch(apiUrl, {
     method: "POST",
@@ -1326,51 +1538,6 @@ async function postToAppsScript(apiUrl, payload){
   } catch(e) {
     if (res.ok) return { ok: true };
     throw new Error("Phản hồi không hợp lệ từ Apps Script: " + text.slice(0, 120));
-  }
-}
-
-async function submitSale(ev){
-  ev.preventDefault();
-  const fd = new FormData(ev.target);
-  const g = k => String(fd.get(k) || "").trim();
-  const name = normSale(g("name"));
-  const phone = normPhone(g("phone"));
-  const saleObj = {
-    code: g("code") || nextSaleCode(),
-    name,
-    fullName: g("fullName") || g("name"),
-    phone,
-    unit: g("unit") || "TT Porsche SG",
-    rate: Number(g("rate")) || 0.01,
-    status: "Đang làm việc"
-  };
-
-  if (phone) savePhone("sale:" + name, phone);
-  const btn = $("btnSaveSale"), msg = $("fSaleMsg"), apiUrl = getApiUrl();
-
-  if (!apiUrl) {
-    const ps = getPendingSales();
-    ps.push(saleObj);
-    setPendingSales(ps);
-    mergeCatalog(SALES_CATALOG, D);
-    renderAll();
-    msg.innerHTML = `<div class="msg ok">Đã thêm Sale mới <b>${esc(name)}</b>.</div>`;
-    setTimeout(() => $("dr").classList.remove("o"), 800);
-    return;
-  }
-
-  btn.disabled = true; btn.textContent = "Đang đồng bộ…";
-  msg.innerHTML = "";
-  try {
-    await postToAppsScript(apiUrl, { action: "appendSale", sale: saleObj });
-    addRecentSale(saleObj);
-    mergeCatalog([...SALES_CATALOG, saleObj], D);
-    renderAll();
-    msg.innerHTML = `<div class="msg ok">Đã thêm Sale mới <b>${esc(name)}</b>.</div>`;
-    setTimeout(() => { $("dr").classList.remove("o"); loadData(false, true); }, 700);
-  } catch(err) {
-    msg.innerHTML = `<div class="msg err">Lỗi đồng bộ: ${esc(err.message)}</div>`;
-    btn.disabled = false; btn.textContent = "Lưu & Đồng bộ Sale";
   }
 }
 
@@ -1476,7 +1643,7 @@ async function submitContract(ev){
     });
 
     addRecentRow(row21, isEdit ? oldId : row21[0]);
-    if (newSaleObj) addRecentSale(newSaleObj);
+    if (newSaleObj) addRecentSale(newSaleObj, saleName);
     applyLocal();
 
     msg.innerHTML = `<div class="msg ok">${isEdit ? "Đã cập nhật hợp đồng" : "Đã thêm hợp đồng mới"} <b>${esc(row21[0])}</b>.</div>`;
