@@ -16,7 +16,7 @@ header{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var
 nav{position:relative;display:flex;gap:28px;flex:1}
 nav a{color:var(--mut);text-decoration:none;font-size:14px;padding:22px 0;white-space:nowrap;transition:color .2s;position:relative}
 nav a:hover{color:var(--fg)}
-nav a.on{color:var(--fg);font-weight:600}
+nav a.on{color:var(--fg)}
 .nav-slide{position:absolute;bottom:0;left:0;height:3px;width:0;background:linear-gradient(90deg,var(--red),#ff3b30);border-radius:3px 3px 0 0;transition:transform .28s cubic-bezier(.4,0,.2,1),width .28s cubic-bezier(.4,0,.2,1),opacity .2s;pointer-events:none;opacity:0}
 .cta{background:var(--red);color:#fff;border:0;padding:11px 22px;font-size:13px;letter-spacing:.04em;cursor:pointer;border-radius:2px;white-space:nowrap}
 .cta:disabled{opacity:.5;cursor:not-allowed}
@@ -1138,7 +1138,7 @@ function open1(id){
     ? `<a class="ebtn vbtn" href="${esc(d.link)}" target="_blank" rel="noopener">📄 Xem hợp đồng</a>`
     : "";
   const fileRow = d.link
-    ? `<div class="row2"><span>File hợp đồng</span><a class="up-link" href="${esc(d.link)}" target="_blank" rel="noopener">Mở trên Google Drive ↗</a></div>`
+    ? `<div class="row2"><span>File hợp đồng</span><a class="up-link" href="${esc(d.link)}" target="_blank" rel="noopener">Xem hợp đồng</a></div>`
     : r("File hợp đồng", "Chưa tải lên");
   $("dr").innerHTML = `<button class="x" onclick="$('dr').classList.remove('o')" aria-label="Đóng">×</button>
     <span class="lbl">${esc(d.id)} · ${esc(d.sale)}</span>
