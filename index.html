@@ -5,15 +5,19 @@
 <title>Quản lý & Thống kê Bảo hiểm Xe 2026</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
-:root{--bg:#fff;--fg:#010205;--mut:#6b6d70;--line:#e3e4e5;--soft:#f5f5f6;--red:#d5001c;--green:#0a7a3d;--hero:#010205;--herofg:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+:root{--bg:#fff;--fg:#010205;--mut:#6b6d70;--line:#e3e4e5;--soft:#f5f5f6;--red:#d5001c;--green:#0a7a3d;--blue:#0068ff;--hero:#010205;--herofg:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0e0e12;--fg:#f2f2f3;--mut:#9a9ca0;--line:#2a2b30;--soft:#17171c;--hero:#000;--herofg:#fff}}
 :root[data-theme=dark]{--bg:#0e0e12;--fg:#f2f2f3;--mut:#9a9ca0;--line:#2a2b30;--soft:#17171c;--hero:#000;--herofg:#fff}
 *{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
 body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 "Helvetica Neue",Arial,sans-serif}
 header{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:24px;padding:0 32px;height:64px;overflow-x:auto}
 .logo{font-weight:700;letter-spacing:.32em;font-size:15px;white-space:nowrap}
-nav{display:flex;gap:28px;flex:1}nav a{color:var(--fg);text-decoration:none;font-size:14px;padding:22px 0;border-bottom:2px solid transparent;white-space:nowrap}
-nav a.on{border-color:var(--red)}
+/* Thanh điều hướng kèm slide màu nhận biết tab đang chọn */
+nav{position:relative;display:flex;gap:28px;flex:1}
+nav a{color:var(--mut);text-decoration:none;font-size:14px;padding:22px 0;white-space:nowrap;transition:color .2s;position:relative}
+nav a:hover{color:var(--fg)}
+nav a.on{color:var(--fg);font-weight:600}
+.nav-slide{position:absolute;bottom:0;left:0;height:3px;width:0;background:linear-gradient(90deg,var(--red),#ff3b30);border-radius:3px 3px 0 0;transition:transform .28s cubic-bezier(.4,0,.2,1),width .28s cubic-bezier(.4,0,.2,1),opacity .2s;pointer-events:none;opacity:0}
 .cta{background:var(--red);color:#fff;border:0;padding:11px 22px;font-size:13px;letter-spacing:.04em;cursor:pointer;border-radius:2px;white-space:nowrap}
 .cta:disabled{opacity:.5;cursor:not-allowed}
 .cta-green{background:var(--green);color:#fff;border:1px solid var(--green);padding:10px 16px;font-size:12px;letter-spacing:.04em;cursor:pointer;border-radius:2px;white-space:nowrap;font-weight:600}
@@ -48,7 +52,7 @@ h2{font-size:26px;font-weight:600;margin:48px 0 20px}
 input,select,textarea{background:var(--bg);color:var(--fg);border:1px solid var(--line);padding:11px 14px;font-size:14px;border-radius:2px;min-width:160px;font-family:inherit}
 input{flex:1;min-width:220px}
 .tw{overflow-x:auto;border:1px solid var(--line)}
-table{border-collapse:collapse;width:100%;min-width:1060px;font-size:13px}
+table{border-collapse:collapse;width:100%;min-width:1120px;font-size:13px}
 th{background:var(--soft);text-align:left;padding:12px 14px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--mut);cursor:pointer;white-space:nowrap}
 td{padding:12px 14px;border-top:1px solid var(--line)}tr.row{cursor:pointer}tr.row:hover td{background:var(--soft)}
 .n{text-align:right;white-space:nowrap}
@@ -66,21 +70,29 @@ td{padding:12px 14px;border-top:1px solid var(--line)}tr.row{cursor:pointer}tr.r
 .warn{border:1px solid var(--red);border-left-width:6px;padding:18px 22px;margin:0 0 28px}.warn.ok{border-color:var(--line);border-left-color:var(--green)}.sx{color:var(--red)}tr.soon td{background:rgba(213,0,28,.08)}
 .v{display:none}.v.on{display:block}
 footer{border-top:1px solid var(--line);padding:24px 32px;font-size:12px;color:var(--mut);display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;align-items:center}
-/* Nút gửi Zalo, Tái tục, Sửa & Xóa tối giản đồng bộ thiết kế */
+/* Nút gửi Zalo, Xem HĐ, Tái tục, Sửa & Xóa */
 .st-wrap{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
 .zgrp{display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap}
-.zbtn{background:none;border:1px solid #0068ff;color:#0068ff;padding:2px 8px;font-size:11px;letter-spacing:.03em;cursor:pointer;border-radius:2px;white-space:nowrap;font-family:inherit;line-height:1.45;transition:background .15s,color .15s}
-.zbtn:hover{background:#0068ff;color:#fff}
+.zbtn{background:none;border:1px solid var(--blue);color:var(--blue);padding:2px 8px;font-size:11px;letter-spacing:.03em;cursor:pointer;border-radius:2px;white-space:nowrap;font-family:inherit;line-height:1.45;transition:background .15s,color .15s;text-decoration:none;display:inline-block}
+.zbtn:hover{background:var(--blue);color:#fff}
 .zbtn.kh{border-color:var(--fg);color:var(--fg)}
 .zbtn.kh:hover{background:var(--fg);color:var(--bg)}
-.ebtn{background:none;border:1px solid var(--line);color:var(--fg);padding:3px 10px;font-size:11px;letter-spacing:.03em;cursor:pointer;border-radius:2px;white-space:nowrap;font-family:inherit;line-height:1.45;transition:border-color .15s,background .15s,color .15s}
+.ebtn{background:none;border:1px solid var(--line);color:var(--fg);padding:3px 10px;font-size:11px;letter-spacing:.03em;cursor:pointer;border-radius:2px;white-space:nowrap;font-family:inherit;line-height:1.45;transition:border-color .15s,background .15s,color .15s;text-decoration:none;display:inline-block}
 .ebtn:hover{border-color:var(--fg);background:var(--fg);color:var(--bg)}
 .rbtn{border-color:var(--green);color:var(--green)}
 .rbtn:hover{border-color:var(--green);background:var(--green);color:#fff}
+.vbtn{border-color:var(--blue);color:var(--blue)}
+.vbtn:hover{border-color:var(--blue);background:var(--blue);color:#fff}
 .dbtn{border-color:var(--red);color:var(--red)}
 .dbtn:hover{border-color:var(--red);background:var(--red);color:#fff}
 .warn-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
 .sale-note{color:var(--mut);font-size:12px;white-space:nowrap}
+/* Vùng tải hợp đồng lên Google Drive trong form */
+.up-box{border:1px dashed var(--line);padding:12px;border-radius:2px;background:var(--soft);display:flex;flex-direction:column;gap:8px}
+.up-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.up-file-name{font-size:12px;color:var(--mut);word-break:break-word;flex:1;min-width:140px}
+.up-link{font-size:12px;color:var(--blue);text-decoration:none;font-weight:500}
+.up-link:hover{text-decoration:underline}
 /* Danh sách Quản lý Sale trong ngăn kéo */
 .sm-list{margin-top:14px;border-top:1px solid var(--line)}
 .sm-item{padding:12px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
@@ -129,10 +141,11 @@ footer{border-top:1px solid var(--line);padding:24px 32px;font-size:12px;color:v
 <body>
 <header>
   <div class="logo">BẢO HIỂM XE</div>
-  <nav>
+  <nav id="mainNav">
     <a href="#overview" data-v="overview">Tổng quan &amp; Thống kê</a>
     <a href="#sales" data-v="sales">Danh mục Sale</a>
     <a href="#contracts" data-v="contracts">Dữ liệu Hợp đồng</a>
+    <span class="nav-slide" id="navSlide" aria-hidden="true"></span>
   </nav>
   <select id="fy" class="fy" title="Lọc thống kê & hợp đồng theo năm hiệu lực">
     <option value="">Tất cả năm</option>
@@ -142,7 +155,7 @@ footer{border-top:1px solid var(--line);padding:24px 32px;font-size:12px;color:v
 </header>
 
 <section class="hero">
-  <small id="heroSub">Tất cả các năm · PORSCHE & MORE</small>
+  <small id="heroSub">Tất cả các năm · PORSCHE &amp; MORE</small>
   <h1>Quản lý bảo hiểm xe. <em>Rõ ràng</em> từng hợp đồng.</h1>
 </section>
 
@@ -194,16 +207,17 @@ footer{border-top:1px solid var(--line);padding:24px 32px;font-size:12px;color:v
 <div id="toast" role="status" aria-live="polite"></div>
 
 <footer>
-  <span id="ftStatus">Đang kết nối Google Sheet (gid=1003)…</span>
+  <span><b>Bản quyền thuộc về LinhDT | BĐTT Phú Thọ</b><span id="ftStatus"></span></span>
   <span>
     <a href="https://docs.google.com/spreadsheets/d/1u8a8dhuGP6Ha1c4sOAuocIqyYw1WUPLSculjBeEORJg/edit?gid=1003#gid=1003" target="_blank" rel="noopener" style="color:inherit">Mở Google Sheet gốc ↗</a>
   </span>
 </footer>
 
 <script>
-// ================= CẤU HÌNH GOOGLE SHEET & APPS SCRIPT =================
+// ================= CẤU HÌNH GOOGLE SHEET, DRIVE & APPS SCRIPT =================
 const SHEET_ID = "1u8a8dhuGP6Ha1c4sOAuocIqyYw1WUPLSculjBeEORJg";
 const SHEET_GID = "1003";
+const DRIVE_FOLDER_ID = "1fC4XZG1l3haeaFJec7_B3_h_lt1qtHI8";
 const DEFAULT_APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyKtunpjHqUKDCGXVSoEZrRZGTBzDFxTVqlWlBHKIrwsUcXcXbzwwcifoq5_B_8OmHX7Q/exec";
 
 const LS_API_KEY = "bhx_apps_script_url_v1";
@@ -243,10 +257,10 @@ function savePhone(key, phone){
   lsSet(LS_PHONES_KEY, m);
 }
 
-function addRecentRow(row21, oldId){
+function addRecentRow(row22, oldId){
   const now = Date.now();
-  const list = lsGet(LS_RECENT_ROWS_KEY, []).filter(x => now - x.ts < 600000 && x.row[0] !== row21[0] && (!oldId || x.row[0] !== oldId));
-  list.push({ ts: now, row: row21, oldId: oldId || row21[0] });
+  const list = lsGet(LS_RECENT_ROWS_KEY, []).filter(x => now - x.ts < 600000 && x.row[0] !== row22[0] && (!oldId || x.row[0] !== oldId));
+  list.push({ ts: now, row: row22, oldId: oldId || row22[0] });
   lsSet(LS_RECENT_ROWS_KEY, list);
 }
 function getRecentRows(){
@@ -260,7 +274,6 @@ function addRecentSale(saleObj, oldKey){
   const list = lsGet(LS_RECENT_SALES_KEY, []).filter(x => now - x.ts < 600000 && normSale(x.sale.name) !== key && normSale(x.sale.name) !== ok);
   list.push({ ts: now, sale: saleObj, oldKey: ok });
   lsSet(LS_RECENT_SALES_KEY, list);
-  // Gỡ khỏi danh sách vừa xóa nếu trùng
   const dels = lsGet(LS_DELETED_SALES_KEY, []).filter(x => now - x.ts < 600000 && x.key !== key);
   lsSet(LS_DELETED_SALES_KEY, dels);
 }
@@ -290,6 +303,7 @@ const NOW = new Date(); NOW.setHours(0,0,0,0);
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
 const normSale = s => String(s || "").trim().toUpperCase().replace(/\s+/g, " ");
+const isHttpUrl = s => /^https?:\/\//i.test(String(s || "").trim());
 
 function stripAccents(s){
   return String(s || "")
@@ -625,7 +639,6 @@ function zaloButtonsHtml(id){
 
 // ================= DỮ LIỆU & LỌC THEO NĂM =================
 let D = [];
-let loadSource = "";
 let isLoading = false;
 let ovPick = null;
 
@@ -665,6 +678,7 @@ function rowToRecord(cells, idx){
   const stEff = str(17);
   const st = mapStatus(stOrig, stEff, e);
   const days = (e instanceof Date && !isNaN(e)) ? Math.ceil((e - NOW) / 864e5) : 9999;
+  const link = str(21);
 
   return {
     id: id || ("HD" + String(idx + 1).padStart(3, "0")),
@@ -684,6 +698,7 @@ function rowToRecord(cells, idx){
     kh: kh || "—",
     dc: str(19) || "—",
     gc: str(20) || "—",
+    link: isHttpUrl(link) ? link : "",
     days
   };
 }
@@ -716,7 +731,7 @@ function gvizJSONP(queryParams){
     const timer = setTimeout(() => {
       if (done) return;
       done = true; cleanup();
-      reject(new Error("Quá thời gian chờ phản hồi từ Google Sheet."));
+      reject(new Error("Quá thời gian chờ phản hồi từ dữ liệu."));
     }, 12000);
     function cleanup(){
       clearTimeout(timer);
@@ -735,7 +750,7 @@ function gvizJSONP(queryParams){
     script.onerror = () => {
       if (done) return;
       done = true; cleanup();
-      reject(new Error("Không thể kết nối Google Sheet (kiểm tra quyền chia sẻ 'Bất kỳ ai có đường liên kết đều có thể xem')."));
+      reject(new Error("Không thể kết nối nguồn dữ liệu (kiểm tra quyền chia sẻ xem bảng tính)."));
     };
     script.src = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?${queryParams}&headers=1&tqx=out:json;responseHandler:${cbName}&_=${Date.now()}`;
     document.head.appendChild(script);
@@ -758,9 +773,9 @@ async function fetchSalesGviz(){
 
 async function fetchFromAppsScript(url){
   const res = await fetch(url + (url.includes("?") ? "&" : "?") + "gid=" + SHEET_GID + "&_=" + Date.now(), { cache: "no-store" });
-  if (!res.ok) throw new Error("Apps Script trả về mã lỗi " + res.status);
+  if (!res.ok) throw new Error("Lỗi kết nối máy chủ (" + res.status + ")");
   const json = await res.json();
-  if (!json.ok || !Array.isArray(json.rows)) throw new Error(json.error || "Dữ liệu Apps Script không hợp lệ");
+  if (!json.ok || !Array.isArray(json.rows)) throw new Error(json.error || "Dữ liệu trả về không hợp lệ");
   const contracts = json.rows.map((r, i) => arrayToRecord(r, i)).filter(Boolean);
   const salesList = Array.isArray(json.sales)
     ? json.sales.map(r => rowToSale(r.map(v => ({v, f: v})))).filter(Boolean)
@@ -812,7 +827,7 @@ function mergeCatalog(remoteSales, contracts){
 
 function updateHeroSub(){
   const y = $("fy").value;
-  $("heroSub").textContent = (y ? ("Năm " + y) : "Tất cả các năm") + " · PORSCHE";
+  $("heroSub").textContent = (y ? ("Năm " + y) : "Tất cả các năm") + " · PORSCHE & MORE";
 }
 
 function renderAll(){
@@ -829,7 +844,7 @@ async function loadData(showToastFlag, silent){
   isLoading = true;
   const btn = $("btnReload");
   if (btn && !silent) { btn.disabled = true; btn.textContent = "↻ Đang tải…"; }
-  if (!silent) $("ftStatus").textContent = "Đang đồng bộ dữ liệu từ Google Sheet (gid=1003)…";
+  if (!silent) $("ftStatus").textContent = " · Đang đồng bộ dữ liệu…";
 
   let rows = [];
   let remoteSales = null;
@@ -842,14 +857,11 @@ async function loadData(showToastFlag, silent){
         const res = await fetchFromAppsScript(apiUrl);
         rows = res.contracts;
         remoteSales = res.salesList;
-        loadSource = "Apps Script · Google Sheet (gid=1003)";
       } catch(e1) {
         rows = await fetchContractsGviz();
-        loadSource = "Google Sheet trực tiếp (gid=1003)";
       }
     } else {
       rows = await fetchContractsGviz();
-      loadSource = "Google Sheet trực tiếp (gid=1003)";
     }
     if (remoteSales === null) {
       remoteSales = await fetchSalesGviz();
@@ -879,11 +891,11 @@ async function loadData(showToastFlag, silent){
     mergeCatalog(remoteSales, D);
     renderAll();
     const nowStr = new Date().toLocaleTimeString("vi-VN",{hour:"2-digit",minute:"2-digit"});
-    $("ftStatus").textContent = `Bản quyền thuộc về LinhDT | BĐTT Phú Thọ | Nguồn dữ liệu: ${loadSource} (${D.length} hợp đồng · ${SALES_CATALOG.length} sale) · Cập nhật lúc ${nowStr}`;
+    $("ftStatus").textContent = ` · ${D.length} hợp đồng · ${SALES_CATALOG.length} sale · Cập nhật lúc ${nowStr}`;
   } else if (!D.length) {
     mergeCatalog(remoteSales, []);
-    $("wn").innerHTML = `<div class="warn"><b class="sx">Không thể tải dữ liệu từ Google Sheet (gid=1003)</b><div style="margin-top:6px;font-size:13px">${esc(errMsg)}<br>Vui lòng mở quyền chia sẻ Google Sheet ở chế độ <b>Bất kỳ ai có đường liên kết đều có thể xem</b>.</div></div>`;
-    $("ftStatus").textContent = "Lỗi kết nối Google Sheet (gid=1003).";
+    $("wn").innerHTML = `<div class="warn"><b class="sx">Không thể tải dữ liệu</b><div style="margin-top:6px;font-size:13px">${esc(errMsg)}<br>Vui lòng kiểm tra quyền chia sẻ bảng tính.</div></div>`;
+    $("ftStatus").textContent = " · Lỗi kết nối dữ liệu.";
   }
 
   if (btn && !silent) { btn.disabled = false; btn.textContent = "↻ Đồng bộ"; }
@@ -954,6 +966,9 @@ function renderOvDetail(F){
   const rowsHtml = list.length
     ? list.map(d => {
         const safeId = esc(d.id).replace(/'/g,"\\'");
+        const viewBtn = d.link
+          ? `<a class="ebtn vbtn" href="${esc(d.link)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">Xem HĐ</a>`
+          : `<span style="color:var(--mut)">—</span>`;
         return `<tr class="row${d.st==="w"?" soon":""}" onclick="open1('${safeId}')">
           <td>${esc(d.id)}</td>
           <td>${esc(d.sale)}</td>
@@ -965,9 +980,10 @@ function renderOvDetail(F){
           <td>${dt(d.e)}</td>
           <td>${tag(d.st)}</td>
           <td>${esc(d.kh)}</td>
+          <td class="n">${viewBtn}</td>
         </tr>`;
       }).join("")
-    : `<tr><td colspan="10" style="text-align:center;color:var(--mut);padding:20px">Không có hợp đồng nào phù hợp.</td></tr>`;
+    : `<tr><td colspan="11" style="text-align:center;color:var(--mut);padding:20px">Không có hợp đồng nào phù hợp.</td></tr>`;
 
   host.innerHTML = `<div class="ov-detail">
     <div class="ov-dhead">
@@ -983,7 +999,7 @@ function renderOvDetail(F){
           <tr>
             <th>Mã HĐ</th><th>Sale</th><th>Hiệu xe</th><th>Biển số</th>
             <th class="n">Giá trị xe</th><th class="n">Tổng phí BH</th>
-            <th>Hiệu lực từ</th><th>Hiệu lực đến</th><th>Tình trạng</th><th>Khách hàng</th>
+            <th>Hiệu lực từ</th><th>Hiệu lực đến</th><th>Tình trạng</th><th>Khách hàng</th><th class="n">Hợp đồng</th>
           </tr>
         </thead>
         <tbody>${rowsHtml}</tbody>
@@ -1088,6 +1104,9 @@ function table(){
   });
   $("tb").innerHTML = a.map(d => {
     const safeId = esc(d.id).replace(/'/g,"\\'");
+    const viewBtn = d.link
+      ? `<a class="ebtn vbtn" href="${esc(d.link)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Mở file hợp đồng trên Google Drive">Xem hợp đồng</a>`
+      : "";
     return `<tr class="row${d.st==="w"?" soon":""}" onclick="open1('${safeId}')">
       <td>${esc(d.id)}</td>
       <td>${esc(d.sale)}</td>
@@ -1099,6 +1118,7 @@ function table(){
       <td><span class="st-wrap">${tag(d.st)}${d.st==="w" ? zaloButtonsHtml(d.id) : ""}</span></td>
       <td>${esc(d.kh)}</td>
       <td class="n"><span class="zgrp">
+        ${viewBtn}
         <button type="button" class="ebtn rbtn" onclick="openRenew(event,'${safeId}')" title="Tạo hợp đồng mới tái tục giữ nguyên lịch sử năm cũ">Tái tục</button>
         <button type="button" class="ebtn" onclick="openEdit(event,'${safeId}')" title="Chỉnh sửa thông tin hợp đồng này">Sửa</button>
       </span></td>
@@ -1114,12 +1134,19 @@ function open1(id){
   const safeId = esc(d.id).replace(/'/g,"\\'");
   const r = (k,v) => `<div class="row2"><span>${k}</span><b style="text-align:right">${esc(v)}</b></div>`;
   const rateStr = d.rate ? ((d.rate * 100).toLocaleString("vi-VN",{maximumFractionDigits:2}) + "%") : "—";
+  const viewBtn = d.link
+    ? `<a class="ebtn vbtn" href="${esc(d.link)}" target="_blank" rel="noopener">📄 Xem hợp đồng</a>`
+    : "";
+  const fileRow = d.link
+    ? `<div class="row2"><span>File hợp đồng</span><a class="up-link" href="${esc(d.link)}" target="_blank" rel="noopener">Mở trên Google Drive ↗</a></div>`
+    : r("File hợp đồng", "Chưa tải lên");
   $("dr").innerHTML = `<button class="x" onclick="$('dr').classList.remove('o')" aria-label="Đóng">×</button>
     <span class="lbl">${esc(d.id)} · ${esc(d.sale)}</span>
     <h3>${esc(d.xe)}</h3>
     <div class="st-wrap" style="margin-top:6px">
       ${tag(d.st)}
       ${d.st==="w" ? zaloButtonsHtml(d.id) : ""}
+      ${viewBtn}
       <button type="button" class="ebtn rbtn" onclick="openRenew(event,'${safeId}')">↻ Tái tục</button>
       <button type="button" class="ebtn" onclick="openEdit(event,'${safeId}')">✎ Sửa</button>
     </div>
@@ -1140,6 +1167,7 @@ function open1(id){
       ${r("Trạng thái gốc", d.stOrig)}
       ${r("Địa chỉ HĐ", d.dc)}
       ${r("Ghi chú / Ngân hàng", d.gc)}
+      ${fileRow}
     </div>`;
   $("dr").classList.add("o");
 }
@@ -1209,7 +1237,7 @@ function openManageSales(filterText){
   }).join("") : `<div class="msg" style="margin-top:14px">Không tìm thấy Sale phù hợp.</div>`;
 
   $("dr").innerHTML = `<button class="x" onclick="$('dr').classList.remove('o')" aria-label="Đóng">×</button>
-    <span class="lbl">Sheet Danh mục Sale · ${SALES_CATALOG.length} nhân sự</span>
+    <span class="lbl">Danh mục Sale · ${SALES_CATALOG.length} nhân sự</span>
     <h3>Quản lý Sale</h3>
     <div style="display:flex;gap:8px;margin-top:14px">
       <input id="smSearch" placeholder="Tìm tên, mã, SĐT Sale…" value="${esc(q)}" oninput="openManageSales(this.value)" style="min-width:0;padding:8px 11px;font-size:13px">
@@ -1362,7 +1390,7 @@ async function deleteSaleItem(saleName){
   }
 }
 
-// ================= THÊM / SỬA / TÁI TỤC HỢP ĐỒNG =================
+// ================= THÊM / SỬA / TÁI TỤC HỢP ĐỒNG & TẢI FILE LÊN DRIVE =================
 function nextContractId(){
   let maxN = 0;
   D.forEach(d => {
@@ -1373,6 +1401,31 @@ function nextContractId(){
 }
 
 function cleanDash(v){ return (v && v !== "—") ? v : ""; }
+
+function readFileAsBase64(file){
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const s = String(reader.result || "");
+      const idx = s.indexOf(",");
+      resolve(idx >= 0 ? s.slice(idx + 1) : s);
+    };
+    reader.onerror = () => reject(new Error("Không thể đọc file đã chọn."));
+    reader.readAsDataURL(file);
+  });
+}
+
+function onPickContractFile(inp){
+  const f = inp.files && inp.files[0];
+  const lbl = $("upFileName");
+  if (!lbl) return;
+  if (!f) {
+    lbl.textContent = "Chưa chọn file (PDF, ảnh, Word… tối đa 20MB)";
+    return;
+  }
+  const mb = (f.size / (1024 * 1024)).toFixed(2);
+  lbl.innerHTML = `<b>${esc(f.name)}</b> (${mb} MB) — sẽ tự tạo thư mục theo Sale &amp; Khách hàng khi lưu`;
+}
 
 function openContractForm(rec, mode){
   const m = mode || "add";
@@ -1397,7 +1450,8 @@ function openContractForm(rec, mode){
       stOrig: "Hiệu lực",
       s: newStart,
       e: newEnd,
-      gc: mergedNote
+      gc: mergedNote,
+      link: ""
     };
   } else {
     d = {
@@ -1420,7 +1474,8 @@ function openContractForm(rec, mode){
       e: nextYear,
       kh: "",
       dc: "",
-      gc: ""
+      gc: "",
+      link: ""
     };
   }
 
@@ -1432,7 +1487,7 @@ function openContractForm(rec, mode){
     ? ("Chỉnh sửa hợp đồng · " + esc(d.id))
     : isRenew
       ? ("Tái tục từ " + esc(rec.id) + " · Tạo dòng mới giữ doanh thu năm cũ")
-      : "Hợp đồng mới · gid=1003";
+      : "Hợp đồng mới";
   const titleTxt = isEdit ? "Sửa hợp đồng" : isRenew ? "Tái tục hợp đồng" : "Thêm hợp đồng";
   const btnTxt = isEdit ? "Lưu thay đổi & Đồng bộ Sheet" : isRenew ? "Lưu tái tục & Đồng bộ Sheet" : "Lưu & Đồng bộ Sheet";
 
@@ -1442,6 +1497,7 @@ function openContractForm(rec, mode){
     <form id="fAdd" class="fg" onsubmit="submitContract(event)">
       <input type="hidden" name="mode" value="${isEdit ? "edit" : "add"}">
       <input type="hidden" name="oldId" value="${isEdit ? esc(d.id) : ""}">
+      <input type="hidden" name="link" id="iLink" value="${esc(d.link || "")}">
       <div><label>Mã HĐ *</label><input name="id" required value="${esc(d.id)}"></div>
       <div><label>Sale phụ trách * (gõ tên mới để tự tạo)</label><input name="sale" id="iSale" list="dlSales" required value="${esc(d.sale)}" placeholder="VD: A DŨNG hoặc tên Sale mới"><datalist id="dlSales">${allSales.map(s=>`<option value="${esc(s)}">`).join("")}</datalist></div>
       <div class="full"><label>SĐT Sale (tự lưu nếu là Sale mới)</label><input name="salePhone" id="iSalePhone" value="${esc(salePhoneInit)}" placeholder="VD: 0931836911 (không bắt buộc)"></div>
@@ -1479,6 +1535,17 @@ function openContractForm(rec, mode){
       <div class="full"><label>Chủ xe / Khách hàng *</label><input name="kh" required value="${esc(cleanDash(d.kh))}" placeholder="Họ tên hoặc Tên công ty"></div>
       <div class="full"><label>Địa chỉ HĐ</label><input name="dc" value="${esc(cleanDash(d.dc))}" placeholder="Địa chỉ trên hợp đồng"></div>
       <div class="full"><label>Ghi chú / Ngân hàng</label><textarea name="gc" placeholder="VD: Có ngân hàng, SĐT khách hàng, HĐ 2 năm...">${esc(cleanDash(d.gc))}</textarea></div>
+      <div class="full">
+        <label>Tải hợp đồng lên Google Drive</label>
+        <div class="up-box">
+          <div class="up-row">
+            <input type="file" id="iFile" accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx" style="display:none" onchange="onPickContractFile(this)">
+            <button type="button" class="tg" onclick="$('iFile').click()">📎 Tải hợp đồng</button>
+            <span class="up-file-name" id="upFileName">Chưa chọn file (PDF, ảnh, Word… tối đa 20MB)</span>
+          </div>
+          ${d.link ? `<a class="up-link" href="${esc(d.link)}" target="_blank" rel="noopener">📄 Xem file hợp đồng đã tải lên ↗</a>` : ""}
+        </div>
+      </div>
       <div class="full factions">
         <button type="submit" class="${isRenew ? "cta-green" : "cta"}" id="btnSave" style="flex:1">${btnTxt}</button>
         <button type="button" class="tg" onclick="$('dr').classList.remove('o');closeDatePicker()">Hủy</button>
@@ -1537,7 +1604,7 @@ async function postToAppsScript(apiUrl, payload){
     return json;
   } catch(e) {
     if (res.ok) return { ok: true };
-    throw new Error("Phản hồi không hợp lệ từ Apps Script: " + text.slice(0, 120));
+    throw new Error("Phản hồi không hợp lệ từ máy chủ: " + text.slice(0, 120));
   }
 }
 
@@ -1572,89 +1639,129 @@ async function submitContract(ev){
     status: "Đang làm việc"
   } : null;
 
-  const row21 = [
-    g("id"),
-    saleName,
-    g("stOrig"),
-    g("xe").toUpperCase(),
-    g("bs"),
-    g("sk"),
-    g("sm"),
-    g("nam") ? Number(g("nam")) : "",
-    g("cho") ? Number(g("cho")) : "",
-    Number(g("gt")) || 0,
-    Number(g("rate")) || 0,
-    Number(g("vcx")) || 0,
-    Number(g("td")) || 0,
-    Number(g("tong")) || 0,
-    g("dk"),
-    fmtVN(sDate),
-    fmtVN(eDate),
-    stEffLabel,
-    g("kh").toUpperCase(),
-    g("dc"),
-    g("gc")
-  ];
-
   const btn = $("btnSave");
   const msg = $("fMsg");
   const apiUrl = getApiUrl();
+  const origLabel = btn.textContent;
+  const fileInp = $("iFile");
+  const fileObj = (fileInp && fileInp.files && fileInp.files[0]) ? fileInp.files[0] : null;
+  let contractLink = g("link");
 
-  const applyLocal = () => {
-    const rec = arrayToRecord(row21, D.length);
-    if (rec) {
-      if (isEdit) {
-        const idx = D.findIndex(x => x.id === oldId || x.id === rec.id);
-        if (idx >= 0) D[idx] = rec; else D.push(rec);
-      } else {
-        D.push(rec);
-      }
-    }
-    if (newSaleObj) SALES_CATALOG.push(newSaleObj);
-    mergeCatalog(SALES_CATALOG, D);
-    renderAll();
-  };
-
-  if (!apiUrl) {
-    const pending = getPending().filter(r => r[0] !== oldId && r[0] !== row21[0]);
-    pending.push(row21);
-    setPending(pending);
-    if (newSaleObj) {
-      const ps = getPendingSales();
-      ps.push(newSaleObj);
-      setPendingSales(ps);
-    }
-    applyLocal();
-    msg.innerHTML = `<div class="msg ok">${isEdit ? "Đã cập nhật hợp đồng" : "Đã thêm hợp đồng mới"} <b>${esc(row21[0])}</b>.</div>`;
-    setTimeout(() => $("dr").classList.remove("o"), 800);
+  if (fileObj && fileObj.size > 20 * 1024 * 1024) {
+    msg.innerHTML = `<div class="msg err">File vượt quá 20MB. Vui lòng nén nhỏ file trước khi tải lên.</div>`;
     return;
   }
 
-  const origLabel = btn.textContent;
-  btn.disabled = true; btn.textContent = "Đang đồng bộ…";
+  btn.disabled = true;
   msg.innerHTML = "";
+
   try {
+    // Bước 1: Nếu người dùng chọn file hợp đồng -> tải lên Google Drive (tự tạo thư mục Sale - Khách hàng)
+    if (fileObj && apiUrl) {
+      btn.textContent = "Đang tải hợp đồng lên Drive…";
+      const base64 = await readFileAsBase64(fileObj);
+      const upRes = await postToAppsScript(apiUrl, {
+        action: "uploadContract",
+        folderId: DRIVE_FOLDER_ID,
+        sale: saleName,
+        customer: g("kh").toUpperCase(),
+        contractId: g("id"),
+        fileName: fileObj.name,
+        mimeType: fileObj.type || "application/octet-stream",
+        base64
+      });
+      if (upRes && upRes.fileUrl) {
+        contractLink = upRes.fileUrl;
+      }
+    }
+
+    const row22 = [
+      g("id"),
+      saleName,
+      g("stOrig"),
+      g("xe").toUpperCase(),
+      g("bs"),
+      g("sk"),
+      g("sm"),
+      g("nam") ? Number(g("nam")) : "",
+      g("cho") ? Number(g("cho")) : "",
+      Number(g("gt")) || 0,
+      Number(g("rate")) || 0,
+      Number(g("vcx")) || 0,
+      Number(g("td")) || 0,
+      Number(g("tong")) || 0,
+      g("dk"),
+      fmtVN(sDate),
+      fmtVN(eDate),
+      stEffLabel,
+      g("kh").toUpperCase(),
+      g("dc"),
+      g("gc"),
+      contractLink
+    ];
+
+    const applyLocal = () => {
+      const rec = arrayToRecord(row22, D.length);
+      if (rec) {
+        if (isEdit) {
+          const idx = D.findIndex(x => x.id === oldId || x.id === rec.id);
+          if (idx >= 0) D[idx] = rec; else D.push(rec);
+        } else {
+          D.push(rec);
+        }
+      }
+      if (newSaleObj) SALES_CATALOG.push(newSaleObj);
+      mergeCatalog(SALES_CATALOG, D);
+      renderAll();
+    };
+
+    if (!apiUrl) {
+      const pending = getPending().filter(r => r[0] !== oldId && r[0] !== row22[0]);
+      pending.push(row22);
+      setPending(pending);
+      if (newSaleObj) {
+        const ps = getPendingSales();
+        ps.push(newSaleObj);
+        setPendingSales(ps);
+      }
+      applyLocal();
+      msg.innerHTML = `<div class="msg ok">${isEdit ? "Đã cập nhật hợp đồng" : "Đã thêm hợp đồng mới"} <b>${esc(row22[0])}</b>.</div>`;
+      setTimeout(() => $("dr").classList.remove("o"), 800);
+      return;
+    }
+
+    // Bước 2: Ghi dòng hợp đồng (kèm link Drive ở cột V) lên Google Sheet
+    btn.textContent = "Đang đồng bộ Sheet…";
     await postToAppsScript(apiUrl, {
       action: isEdit ? "update" : "append",
       gid: Number(SHEET_GID),
       oldId: isEdit ? oldId : undefined,
-      row: row21,
+      row: row22,
       saleInfo: newSaleObj || (salePhone ? { name: saleName, phone: salePhone } : null)
     });
 
-    addRecentRow(row21, isEdit ? oldId : row21[0]);
+    addRecentRow(row22, isEdit ? oldId : row22[0]);
     if (newSaleObj) addRecentSale(newSaleObj, saleName);
     applyLocal();
 
-    msg.innerHTML = `<div class="msg ok">${isEdit ? "Đã cập nhật hợp đồng" : "Đã thêm hợp đồng mới"} <b>${esc(row21[0])}</b>.</div>`;
-    setTimeout(() => { $("dr").classList.remove("o"); loadData(false, true); }, 700);
+    msg.innerHTML = `<div class="msg ok">${isEdit ? "Đã cập nhật hợp đồng" : "Đã thêm hợp đồng mới"} <b>${esc(row22[0])}</b>${contractLink ? ' · <a class="up-link" href="'+esc(contractLink)+'" target="_blank" rel="noopener">Xem file vừa tải ↗</a>' : ""}.</div>`;
+    setTimeout(() => { $("dr").classList.remove("o"); loadData(false, true); }, 900);
   } catch(err) {
     msg.innerHTML = `<div class="msg err">Lỗi đồng bộ: ${esc(err.message)}</div>`;
     btn.disabled = false; btn.textContent = origLabel;
   }
 }
 
-// ================= ĐIỀU HƯỚNG, TỰ ĐỘNG LÀM MỚI & GIAO DIỆN SÁNG/TỐI =================
+// ================= ĐIỀU HƯỚNG, SLIDE MÀU CHÂN TAB & GIAO DIỆN SÁNG/TỐI =================
+function moveNavSlide(){
+  const slide = $("navSlide");
+  const active = document.querySelector("#mainNav a.on");
+  if (!slide || !active) return;
+  slide.style.width = active.offsetWidth + "px";
+  slide.style.transform = `translateX(${active.offsetLeft}px)`;
+  slide.style.opacity = "1";
+}
+
 function go(n){ $("fs").value = n; location.hash = "contracts"; }
 function route(){
   const h = location.hash.slice(1), v = ["overview","sales","contracts"].includes(h) ? h : "overview";
@@ -1663,6 +1770,7 @@ function route(){
   $("dr").classList.remove("o");
   closeDatePicker();
   table();
+  requestAnimationFrame(moveNavSlide);
 }
 let tm = "auto"; try { tm = localStorage.getItem("tm") || "auto"; } catch(e){}
 function setTm(){
@@ -1674,6 +1782,8 @@ $("tg").onclick = () => { tm = {auto:"light", light:"dark", dark:"auto"}[tm]; tr
 setTm();
 
 addEventListener("hashchange", route);
+addEventListener("resize", moveNavSlide);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(moveNavSlide);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) loadData(false, true); });
 setInterval(() => { if (!document.hidden) loadData(false, true); }, 60000);
 
