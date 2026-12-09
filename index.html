@@ -78,7 +78,6 @@ footer{border-top:1px solid var(--line);padding:24px 32px;font-size:12px;color:v
 .msg{margin-top:12px;padding:10px 12px;border:1px solid var(--line);font-size:12px}
 .msg.err{border-color:var(--red);color:var(--red)}
 .msg.ok{border-color:#0a7a3d;color:#0a7a3d}
-.codebox{width:100%;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;min-height:170px;background:var(--soft);color:var(--fg);border:1px solid var(--line);padding:10px;margin-top:8px}
 /* Bộ chọn ngày Việt hoá (dd/mm/yyyy) */
 .dp-wrap{position:relative;display:flex;align-items:center}
 .dp-wrap input{padding-right:34px}
@@ -144,11 +143,10 @@ footer{border-top:1px solid var(--line);padding:24px 32px;font-size:12px;color:v
   <div class="v" id="contracts">
     <h2 style="margin-top:0">Dữ liệu Hợp đồng</h2>
     <div class="tools">
-      <input id="q" placeholder="Tìm mã HĐ, biển số, số khung, khách hàng, hiệu xe…">
+      <input id="q" placeholder="Tìm mã HĐ, biển số (vd: 51L59400), khách hàng, hiệu xe…">
       <select id="fs"></select>
       <select id="ft"></select>
       <button class="tg" id="btnReload" onclick="loadData(true)" title="Tải lại dữ liệu từ Google Sheet">↻ Đồng bộ</button>
-      <button class="tg" id="btnCfg" onclick="openConfig()" title="Cấu hình ghi dữ liệu lên Google Sheet">⚙ Kết nối ghi</button>
     </div>
     <div class="tw">
       <table>
@@ -203,9 +201,6 @@ function getApiUrl(){
   try { return localStorage.getItem(LS_API_KEY) || DEFAULT_APPS_SCRIPT_URL; }
   catch(e){ return DEFAULT_APPS_SCRIPT_URL; }
 }
-function setApiUrl(u){
-  try { localStorage.setItem(LS_API_KEY, (u||"").trim()); } catch(e){}
-}
 const getPending = () => lsGet(LS_PENDING_KEY, []);
 const setPending = arr => lsSet(LS_PENDING_KEY, arr || []);
 const getPendingSales = () => lsGet(LS_PENDING_SALES_KEY, []);
@@ -240,12 +235,52 @@ function getRecentSales(){
   return lsGet(LS_RECENT_SALES_KEY, []).filter(x => now - x.ts < 600000).map(x => x.sale);
 }
 
-// ================= TIỆN ÍCH ĐỊNH DẠNG =================
+// ================= TIỆN ÍCH ĐỊNH DẠNG & TÌM KIẾM LINH HOẠT =================
 const ST = {c:"Còn hiệu lực", w:"Sắp hết hạn", h:"Đã hết hạn", r:"Rớt", b:"Bán xe"};
 const NOW = new Date(); NOW.setHours(0,0,0,0);
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
 const normSale = s => String(s || "").trim().toUpperCase().replace(/\s+/g, " ");
+
+// Chuẩn hóa bỏ dấu tiếng Việt & ký tự đặc biệt để tìm kiếm gần đúng
+function stripAccents(s){
+  return String(s || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d")
+    .replace(/Đ/g, "D")
+    .toLowerCase();
+}
+function normCompact(s){
+  return stripAccents(s).replace(/[^a-z0-9]/g, "");
+}
+function matchRecord(d, qRaw){
+  if (!qRaw) return true;
+  const fields = [d.id, d.sale, d.bs, d.sk, d.sm, d.kh, d.xe, d.dc, d.gc].join(" ");
+  const hayPlain = stripAccents(fields);
+  const hayCompact = normCompact(fields);
+
+  const qCompact = normCompact(qRaw);
+  // 1. Khớp chuỗi liền không dấu/không ký tự ngăn cách (vd: "51L59400" khớp "51L – 594.00")
+  if (qCompact && hayCompact.includes(qCompact)) return true;
+
+  // 2. Khớp tất cả các từ khóa rời (không phân biệt dấu, thứ tự tự do)
+  const tokens = stripAccents(qRaw).split(/[^a-z0-9]+/).filter(Boolean);
+  if (tokens.length && tokens.every(tok => hayPlain.includes(tok) || hayCompact.includes(tok))) return true;
+
+  // 3. Khớp gần đúng theo trình tự ký tự trên từng trường chính (biển số, mã HĐ, số khung, hiệu xe, khách hàng)
+  if (qCompact.length >= 4) {
+    const targets = [d.bs, d.id, d.xe, d.kh, d.sk].map(normCompact);
+    for (const t of targets) {
+      let i = 0;
+      for (let j = 0; j < t.length && i < qCompact.length; j++) {
+        if (t[j] === qCompact[i]) i++;
+      }
+      if (i === qCompact.length) return true;
+    }
+  }
+  return false;
+}
 
 const vnd = v => Math.round(Number(v)||0).toLocaleString("vi-VN");
 const ty  = v => ((Number(v)||0)/1e9).toLocaleString("vi-VN",{maximumFractionDigits:2}) + " tỷ";
@@ -371,7 +406,7 @@ function renderDatePicker(){
   const pop = $("dpPop");
   const sel = dpTarget ? parseDate(dpTarget.value) : null;
   const first = new Date(dpViewY, dpViewM, 1);
-  const startDow = (first.getDay() + 6) % 7; // Thứ 2 = 0 .. Chủ nhật = 6
+  const startDow = (first.getDay() + 6) % 7;
   const daysInMonth = new Date(dpViewY, dpViewM + 1, 0).getDate();
 
   let yOpts = "";
@@ -457,8 +492,6 @@ function openZaloApp(phone){
   const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(ua);
 
   if (isMobile) {
-    // Trên điện thoại (Android & iOS): dùng Universal Link chính thức https://zalo.me/<SĐT>
-    // Khi máy đã cài Zalo, hệ điều hành tự chuyển thẳng vào App Zalo (không ép mở CH Play / App Store)
     const targetUrl = phone ? `https://zalo.me/${phone}` : "https://zalo.me/";
     const a = document.createElement("a");
     a.href = targetUrl;
@@ -471,7 +504,6 @@ function openZaloApp(phone){
     return;
   }
 
-  // Trên máy tính (Windows / macOS): gọi thẳng App Zalo PC không qua trang quét QR
   const appUrl = phone ? `zalo://conversation?phone=${encodeURIComponent(phone)}` : "zalo://";
   const a = document.createElement("a");
   a.href = appUrl;
@@ -759,7 +791,7 @@ async function loadData(showToastFlag, silent){
     $("ftStatus").textContent = `Nguồn dữ liệu: ${loadSource} (${D.length} hợp đồng · ${SALES_CATALOG.length} sale) · Cập nhật lúc ${nowStr}`;
   } else if (!D.length) {
     mergeCatalog(remoteSales, []);
-    $("wn").innerHTML = `<div class="warn"><b class="sx">Không thể tải dữ liệu từ Google Sheet (gid=1003)</b><div style="margin-top:6px;font-size:13px">${esc(errMsg)}<br>Vui lòng mở quyền chia sẻ Google Sheet ở chế độ <b>Bất kỳ ai có đường liên kết đều có thể xem</b> hoặc cấu hình <b>⚙ Kết nối ghi</b> bằng Google Apps Script.</div></div>`;
+    $("wn").innerHTML = `<div class="warn"><b class="sx">Không thể tải dữ liệu từ Google Sheet (gid=1003)</b><div style="margin-top:6px;font-size:13px">${esc(errMsg)}<br>Vui lòng mở quyền chia sẻ Google Sheet ở chế độ <b>Bất kỳ ai có đường liên kết đều có thể xem</b>.</div></div>`;
     $("ftStatus").textContent = "Lỗi kết nối Google Sheet (gid=1003).";
   }
 
@@ -856,11 +888,11 @@ function refreshFilters(){
 ["q","fs","ft"].forEach(i => $(i).oninput = table);
 
 function table(){
-  const q = $("q").value.toLowerCase().trim(), s = $("fs").value, t = $("ft").value;
+  const q = $("q").value.trim(), s = $("fs").value, t = $("ft").value;
   const a = D.filter(d =>
     (!s || normSale(d.sale) === normSale(s)) &&
     (!t || d.st === t) &&
-    (!q || (d.id+" "+d.sale+" "+d.bs+" "+d.sk+" "+d.sm+" "+d.kh+" "+d.xe+" "+d.gc).toLowerCase().includes(q))
+    matchRecord(d, q)
   ).sort((x,y) => {
     const vx = x[sk] ?? "", vy = y[sk] ?? "";
     return (vx > vy ? 1 : vx < vy ? -1 : 0) * sd;
@@ -1201,162 +1233,6 @@ async function submitContract(ev){
     msg.innerHTML = `<div class="msg err">Lỗi đồng bộ: ${esc(err.message)}</div>`;
     btn.disabled = false; btn.textContent = "Lưu & Đồng bộ Sheet";
   }
-}
-
-// ================= CẤU HÌNH APPS SCRIPT ĐỒNG BỘ 2 CHIỀU =================
-const APPS_SCRIPT_CODE = `function doGet(e) {
-  var gid = Number((e && e.parameter && e.parameter.gid) || 1003);
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var sheet = ss.getSheets().filter(function(s){ return s.getSheetId() === gid; })[0];
-  if (!sheet) return _json({ ok: false, error: "Không tìm thấy sheet gid=" + gid });
-  var rows = sheet.getDataRange().getDisplayValues().slice(1);
-  var saleSheet = ss.getSheetByName("Danh mục Sale");
-  var sales = saleSheet ? saleSheet.getDataRange().getDisplayValues().slice(1) : [];
-  return _json({ ok: true, rows: rows, sales: sales });
-}
-
-function doPost(e) {
-  try {
-    var data = JSON.parse(e.postData.contents);
-    var ss = SpreadsheetApp.getActiveSpreadsheet();
-
-    if (data.action === "append" && Array.isArray(data.row)) {
-      var gid = Number(data.gid || 1003);
-      var sheet = ss.getSheets().filter(function(s){ return s.getSheetId() === gid; })[0];
-      if (!sheet) return _json({ ok: false, error: "Không tìm thấy sheet gid=" + gid });
-      sheet.appendRow(data.row);
-      var saleName = String(data.row[1] || "").trim().toUpperCase();
-      var addedSale = false;
-      if (saleName) {
-        addedSale = _ensureSale(ss, saleName, data.saleInfo || {});
-      }
-      return _json({ ok: true, addedSale: addedSale });
-    }
-
-    if (data.action === "appendSale" && data.sale) {
-      var sName = String(data.sale.name || "").trim().toUpperCase();
-      var added = _ensureSale(ss, sName, data.sale);
-      return _json({ ok: true, addedSale: added });
-    }
-
-    return _json({ ok: false, error: "Yêu cầu không hợp lệ" });
-  } catch (err) {
-    return _json({ ok: false, error: err.message });
-  }
-}
-
-function _ensureSale(ss, saleName, info) {
-  var saleSheet = ss.getSheetByName("Danh mục Sale");
-  if (!saleSheet || !saleName) return false;
-  var vals = saleSheet.getDataRange().getValues();
-  var maxNum = 0, lastRow = 1;
-  for (var i = 1; i < vals.length; i++) {
-    var code = String(vals[i][0] || "").trim();
-    var name = String(vals[i][1] || "").trim().toUpperCase();
-    if (code || name) lastRow = i + 1;
-    var m = code.match(/^S(\\d+)$/i);
-    if (m) maxNum = Math.max(maxNum, parseInt(m[1], 10));
-    if (name === saleName) {
-      if (info && info.phone && !vals[i][3]) saleSheet.getRange(i + 1, 4).setValue(info.phone);
-      return false;
-    }
-  }
-  var nextRow = lastRow + 1;
-  var nextCode = (info && info.code) || ("S" + ("0" + (maxNum + 1)).slice(-2));
-  saleSheet.getRange(nextRow, 1, 1, 9).setValues([[
-    nextCode,
-    saleName,
-    (info && info.fullName) || saleName,
-    (info && info.phone) || "",
-    (info && info.unit) || "TT Porsche SG",
-    (info && info.rate) || 0.01,
-    (info && info.status) || "Đang làm việc",
-    "=COUNTIF('Dữ liệu Hợp đồng'!B:B, B" + nextRow + ")",
-    "=SUMIF('Dữ liệu Hợp đồng'!B:B, B" + nextRow + ", 'Dữ liệu Hợp đồng'!N:N)"
-  ]]);
-  return true;
-}
-
-function _json(obj) {
-  return ContentService.createTextOutput(JSON.stringify(obj))
-    .setMimeType(ContentService.MimeType.JSON);
-}`;
-
-function openConfig(){
-  const cur = getApiUrl();
-  const pending = getPending();
-  const pendingSales = getPendingSales();
-  const pendCount = pending.length + pendingSales.length;
-  $("dr").innerHTML = `<button class="x" onclick="$('dr').classList.remove('o')" aria-label="Đóng">×</button>
-    <span class="lbl">Đồng bộ 2 chiều · Google Sheet</span>
-    <h3>Kết nối ghi dữ liệu</h3>
-    <div class="fg">
-      <div class="full">
-        <label>URL Web App Google Apps Script</label>
-        <input id="iApiUrl" placeholder="https://script.google.com/macros/s/.../exec" value="${esc(cur)}">
-      </div>
-      <div class="full factions" style="margin-top:4px;flex-wrap:wrap">
-        <button class="cta" onclick="saveConfig()">Lưu kết nối</button>
-        ${cur ? `<button class="tg" onclick="copyShareLink()">Sao chép link cho thiết bị khác</button>` : ""}
-        ${pendCount ? `<button class="tg" onclick="syncPending()">Đồng bộ ${pendCount} mục chờ</button>` : ""}
-      </div>
-      <div class="full" id="cfgMsg"></div>
-      <div class="full" style="margin-top:8px;font-size:12px;color:var(--mut)">
-        <b>Mẹo dùng trên nhiều máy / trình duyệt mới:</b> Dán URL <code>/exec</code> vào biến <code>DEFAULT_APPS_SCRIPT_URL</code> trong file <code>index.html</code> hoặc dùng nút <b>Sao chép link cho thiết bị khác</b> ở trên.
-        <textarea class="codebox" id="asCode" readonly>${esc(APPS_SCRIPT_CODE)}</textarea>
-        <button class="tg" style="margin-top:8px" onclick="copyAS()">Sao chép mã Apps Script</button>
-      </div>
-    </div>`;
-  $("dr").classList.add("o");
-}
-
-function copyShareLink(){
-  const api = ($("iApiUrl").value || getApiUrl()).trim();
-  if (!api) return;
-  const base = location.origin && location.origin !== "null" ? (location.origin + location.pathname) : location.href.split("?")[0].split("#")[0];
-  const link = base + "?api=" + encodeURIComponent(api) + (location.hash || "");
-  copyText(link);
-  $("cfgMsg").innerHTML = `<div class="msg ok">Đã sao chép link kèm sẵn kết nối Apps Script. Mở link này trên máy/trình duyệt khác sẽ tự nhận kết nối ngay.</div>`;
-}
-
-function saveConfig(){
-  const url = $("iApiUrl").value.trim();
-  setApiUrl(url);
-  $("cfgMsg").innerHTML = `<div class="msg ok">${url ? "Đã lưu URL kết nối. Đang tải lại dữ liệu…" : "Đã xóa URL kết nối."}</div>`;
-  loadData(false);
-}
-
-async function syncPending(){
-  const apiUrl = $("iApiUrl").value.trim() || getApiUrl();
-  if (!apiUrl) { $("cfgMsg").innerHTML = `<div class="msg err">Vui lòng nhập URL Apps Script trước.</div>`; return; }
-  setApiUrl(apiUrl);
-
-  const restSales = [];
-  for (const s of getPendingSales()) {
-    try { await postToAppsScript(apiUrl, { action: "appendSale", sale: s }); addRecentSale(s); }
-    catch(e) { restSales.push(s); }
-  }
-  setPendingSales(restSales);
-
-  const restRows = [];
-  for (const row of getPending()) {
-    try { await postToAppsScript(apiUrl, { action: "append", gid: Number(SHEET_GID), row }); addRecentRow(row); }
-    catch(e) { restRows.push(row); }
-  }
-  setPending(restRows);
-
-  const left = restRows.length + restSales.length;
-  $("cfgMsg").innerHTML = left
-    ? `<div class="msg err">Còn ${left} mục chưa đồng bộ được.</div>`
-    : `<div class="msg ok">Đã đồng bộ toàn bộ Hợp đồng &amp; Sale mới lên Google Sheet!</div>`;
-  await loadData(false);
-}
-
-function copyAS(){
-  const el = $("asCode");
-  el.select();
-  try { navigator.clipboard.writeText(el.value); } catch(e){ document.execCommand("copy"); }
-  $("cfgMsg").innerHTML = `<div class="msg ok">Đã sao chép mã Apps Script.</div>`;
 }
 
 // ================= ĐIỀU HƯỚNG, TỰ ĐỘNG LÀM MỚI & GIAO DIỆN SÁNG/TỐI =================
