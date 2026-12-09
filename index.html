@@ -25,6 +25,8 @@ nav a.on{border-color:var(--red)}
 .kpi{padding:24px;border-right:1px solid var(--line)}.kpi:last-child{border:0}
 .kpi b{display:block;font-size:30px;font-weight:600;margin-top:6px}.kpi span,.lbl{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--mut)}
 h2{font-size:26px;font-weight:600;margin:48px 0 20px}
+.sec-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 20px}
+.sec-head h2{margin:0}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:24px}
 .card{border:1px solid var(--line);padding:24px}
 .bar{display:grid;grid-template-columns:96px 1fr 90px;gap:12px;align-items:center;font-size:13px;margin:10px 0}
@@ -59,8 +61,9 @@ footer{border-top:1px solid var(--line);padding:24px 32px;font-size:12px;color:v
 .zbtn.kh:hover{background:var(--fg);color:var(--bg)}
 .warn-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
 /* Toast thông báo copy nội dung gửi Zalo */
-#toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,16px);background:var(--fg);color:var(--bg);padding:11px 18px;font-size:13px;border-radius:2px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:20;max-width:min(92vw,520px);text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.22)}
-#toast.on{opacity:1;transform:translate(-50%,0)}
+#toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,16px);background:var(--fg);color:var(--bg);padding:11px 18px;font-size:13px;border-radius:2px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:20;max-width:min(92vw,560px);text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.22)}
+#toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+#toast a{color:inherit;text-decoration:underline;margin-left:8px;font-weight:600}
 /* Form trong ngăn kéo trượt (giữ nguyên ngôn ngữ thiết kế tối giản) */
 .fg{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
 .fg .full{grid-column:1/-1}
@@ -72,7 +75,7 @@ footer{border-top:1px solid var(--line);padding:24px 32px;font-size:12px;color:v
 .msg{margin-top:12px;padding:10px 12px;border:1px solid var(--line);font-size:12px}
 .msg.err{border-color:var(--red);color:var(--red)}
 .msg.ok{border-color:#0a7a3d;color:#0a7a3d}
-.codebox{width:100%;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;min-height:150px;background:var(--soft);color:var(--fg);border:1px solid var(--line);padding:10px;margin-top:8px}
+.codebox{width:100%;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;min-height:170px;background:var(--soft);color:var(--fg);border:1px solid var(--line);padding:10px;margin-top:8px}
 @media(max-width:640px){header,.hero,.wrap{padding-left:16px;padding-right:16px}header{gap:20px}.bar{grid-template-columns:70px 1fr 70px}.fg{grid-template-columns:1fr}.row2{flex-wrap:wrap}}
 </style>
 </head>
@@ -106,7 +109,13 @@ footer{border-top:1px solid var(--line);padding:24px 32px;font-size:12px;color:v
   </div>
 
   <div class="v" id="sales">
-    <h2 style="margin-top:0">Danh mục Sale</h2>
+    <div class="sec-head">
+      <h2>Danh mục Sale</h2>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="tg" onclick="loadData(true)" title="Cập nhật lại dữ liệu từ Google Sheet">↻ Đồng bộ</button>
+        <button class="tg" onclick="openAddSale()" title="Thêm nhân viên Sale mới">+ Thêm Sale</button>
+      </div>
+    </div>
     <div class="sales" id="sl"></div>
   </div>
 
@@ -148,7 +157,13 @@ const DEFAULT_APPS_SCRIPT_URL = "";
 
 const LS_API_KEY = "bhx_apps_script_url_v1";
 const LS_PENDING_KEY = "bhx_pending_rows_v1";
+const LS_PENDING_SALES_KEY = "bhx_pending_sales_v1";
+const LS_RECENT_ROWS_KEY = "bhx_recent_rows_v1";
+const LS_RECENT_SALES_KEY = "bhx_recent_sales_v1";
 const LS_PHONES_KEY = "bhx_zalo_phones_v1";
+
+function lsGet(k, def){ try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch(e){ return def; } }
+function lsSet(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
 
 function getApiUrl(){
   try { return localStorage.getItem(LS_API_KEY) || DEFAULT_APPS_SCRIPT_URL; }
@@ -157,31 +172,47 @@ function getApiUrl(){
 function setApiUrl(u){
   try { localStorage.setItem(LS_API_KEY, (u||"").trim()); } catch(e){}
 }
-function getPending(){
-  try { return JSON.parse(localStorage.getItem(LS_PENDING_KEY) || "[]"); }
-  catch(e){ return []; }
-}
-function setPending(arr){
-  try { localStorage.setItem(LS_PENDING_KEY, JSON.stringify(arr || [])); } catch(e){}
-}
-function getSavedPhones(){
-  try { return JSON.parse(localStorage.getItem(LS_PHONES_KEY) || "{}"); }
-  catch(e){ return {}; }
-}
+const getPending = () => lsGet(LS_PENDING_KEY, []);
+const setPending = arr => lsSet(LS_PENDING_KEY, arr || []);
+const getPendingSales = () => lsGet(LS_PENDING_SALES_KEY, []);
+const setPendingSales = arr => lsSet(LS_PENDING_SALES_KEY, arr || []);
+const getSavedPhones = () => lsGet(LS_PHONES_KEY, {});
 function savePhone(key, phone){
-  try {
-    const m = getSavedPhones();
-    m[key] = phone;
-    localStorage.setItem(LS_PHONES_KEY, JSON.stringify(m));
-  } catch(e){}
+  if (!phone) return;
+  const m = getSavedPhones();
+  m[key] = phone;
+  lsSet(LS_PHONES_KEY, m);
+}
+
+// Lưu cache ngắn (10 phút) cho các bản ghi vừa đồng bộ để không bị mất khi Google gviz chưa làm mới cache
+function addRecentRow(row21){
+  const now = Date.now();
+  const list = lsGet(LS_RECENT_ROWS_KEY, []).filter(x => now - x.ts < 600000 && x.row[0] !== row21[0]);
+  list.push({ ts: now, row: row21 });
+  lsSet(LS_RECENT_ROWS_KEY, list);
+}
+function getRecentRows(){
+  const now = Date.now();
+  return lsGet(LS_RECENT_ROWS_KEY, []).filter(x => now - x.ts < 600000).map(x => x.row);
+}
+function addRecentSale(saleObj){
+  const now = Date.now();
+  const key = normSale(saleObj.name);
+  const list = lsGet(LS_RECENT_SALES_KEY, []).filter(x => now - x.ts < 600000 && normSale(x.sale.name) !== key);
+  list.push({ ts: now, sale: saleObj });
+  lsSet(LS_RECENT_SALES_KEY, list);
+}
+function getRecentSales(){
+  const now = Date.now();
+  return lsGet(LS_RECENT_SALES_KEY, []).filter(x => now - x.ts < 600000).map(x => x.sale);
 }
 
 // ================= TIỆN ÍCH ĐỊNH DẠNG =================
 const ST = {c:"Còn hiệu lực", w:"Sắp hết hạn", h:"Đã hết hạn", r:"Rớt", b:"Bán xe"};
-const DEFAULT_SALES = ["A DŨNG","C THI","MINH NHẬT","LINH","KHƯƠNG","CHÍ MINH","HỮU TRÍ","C HỒNG","PHƯƠNG"];
 const NOW = new Date(); NOW.setHours(0,0,0,0);
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
+const normSale = s => String(s || "").trim().toUpperCase().replace(/\s+/g, " ");
 
 const vnd = v => Math.round(Number(v)||0).toLocaleString("vi-VN");
 const ty  = v => ((Number(v)||0)/1e9).toLocaleString("vi-VN",{maximumFractionDigits:2}) + " tỷ";
@@ -192,13 +223,13 @@ const toVNDate = iso => { if(!iso) return ""; const p = iso.split("-"); return p
 const sum = (a,k) => a.reduce((x,y) => x + (Number(y[k])||0), 0);
 
 let toastTimer = null;
-function showToast(text){
+function showToast(html, ms){
   const el = $("toast");
   if (!el) return;
-  el.textContent = text;
+  el.innerHTML = html;
   el.classList.add("on");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove("on"), 3800);
+  toastTimer = setTimeout(() => el.classList.remove("on"), ms || 4500);
 }
 
 function normPhone(raw){
@@ -277,7 +308,8 @@ function line(x){
 
 const tag = s => `<span class="tag ${s}">${ST[s] || s}</span>`;
 
-// ================= GỬI ZALO TỰ ĐỘNG CHO SALE & KHÁCH HÀNG =================
+// ================= GỬI ZALO MỞ THẲNG APP ZALO (KHÔNG QUÉT QR WEB) =================
+let SALES_CATALOG = []; // [{code, name, fullName, phone, unit, rate, status, _pending}]
 let SALE_PHONES = {};
 
 function buildZaloMessage(d){
@@ -301,6 +333,40 @@ function fallbackCopy(text){
   document.body.removeChild(ta);
 }
 
+// Kích hoạt giao thức mở thẳng ứng dụng Zalo (Desktop PC & Mobile Android/iOS)
+function openZaloApp(phone){
+  const ua = navigator.userAgent || "";
+  const isAndroid = /Android/i.test(ua);
+  const isIOS = /iPhone|iPad|iPod/i.test(ua);
+
+  let appUrl = "";
+  if (isAndroid) {
+    appUrl = phone
+      ? `intent://zalo.me/${phone}#Intent;scheme=https;package=com.zing.zalo;S.browser_fallback_url=${encodeURIComponent("https://zalo.me/"+phone)};end`
+      : `intent://#Intent;scheme=zalo;package=com.zing.zalo;end`;
+    window.location.href = appUrl;
+    return;
+  }
+
+  // Windows / macOS Zalo PC & iOS Zalo App dùng scheme zalo://
+  appUrl = phone ? `zalo://conversation?phone=${encodeURIComponent(phone)}` : "zalo://";
+
+  // Dùng thẻ <a> ẩn để trình duyệt gọi thẳng ứng dụng Zalo mà không mở tab trống hay chuyển sang trang QR
+  const a = document.createElement("a");
+  a.href = appUrl;
+  a.style.display = "none";
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { if (a.parentNode) a.parentNode.removeChild(a); }, 300);
+
+  // Trên iOS: nếu sau 1.4s vẫn ở trên trang (chưa chuyển qua app), mở universal link zalo.me để iOS tự gọi app
+  if (isIOS && phone) {
+    setTimeout(() => {
+      if (!document.hidden) window.location.href = `https://zalo.me/${phone}`;
+    }, 1400);
+  }
+}
+
 async function sendZalo(ev, id, target){
   if (ev) { ev.stopPropagation(); ev.preventDefault(); }
   const d = D.find(x => x.id === id);
@@ -315,7 +381,7 @@ async function sendZalo(ev, id, target){
   let storeKey = "";
 
   if (target === "sale") {
-    const k = String(d.sale || "").trim().toUpperCase();
+    const k = normSale(d.sale);
     storeKey = "sale:" + k;
     label = "Sale " + d.sale;
     phone = SALE_PHONES[k] || saved[storeKey] || "";
@@ -327,10 +393,11 @@ async function sendZalo(ev, id, target){
 
   if (!phone) {
     const inp = window.prompt(
-      `Nội dung tin nhắn đã được sao chép sẵn:\n"${msg}"\n\nNhập số điện thoại Zalo của ${label} để mở thẳng khung chat (hoặc để trống/Hủy để mở Zalo Web):`,
+      `Nội dung tin nhắn đã được sao chép sẵn:\n"${msg}"\n\nNhập số điện thoại Zalo của ${label} để mở thẳng khung chat trên App Zalo (hoặc để trống để mở App Zalo):`,
       ""
     );
-    if (inp && inp.trim()) {
+    if (inp === null) return; // Người dùng bấm Hủy
+    if (inp.trim()) {
       const p = normPhone(inp);
       if (p) {
         phone = p;
@@ -339,46 +406,27 @@ async function sendZalo(ev, id, target){
     }
   }
 
-  const url = phone ? `https://zalo.me/${phone}` : "https://chat.zalo.me/";
-  window.open(url, "_blank", "noopener");
-  showToast(`Đã sao chép tin nhắn & mở Zalo tới ${label}${phone ? " ("+phone+")" : ""}. Nhấn Dán (Ctrl+V) để gửi.`);
+  openZaloApp(phone);
+  const webFallback = phone ? `https://zalo.me/${phone}` : "https://chat.zalo.me/";
+  showToast(
+    `Đã sao chép tin nhắn & mở <b>App Zalo</b> tới ${esc(label)}${phone ? " ("+esc(phone)+")" : ""}. Nhấn Dán (Ctrl+V) để gửi.` +
+    `<a href="${webFallback}" target="_blank" rel="noopener">Mở bản Web</a>`,
+    5200
+  );
 }
 
 function zaloButtonsHtml(id){
   const safeId = esc(id).replace(/'/g, "\\'");
   return `<span class="zgrp">
-    <button type="button" class="zbtn" onclick="sendZalo(event,'${safeId}','sale')" title="Gửi Zalo nhắc Sale phụ trách">Zalo Sale</button>
-    <button type="button" class="zbtn kh" onclick="sendZalo(event,'${safeId}','kh')" title="Gửi Zalo nhắc Khách hàng">Zalo KH</button>
+    <button type="button" class="zbtn" onclick="sendZalo(event,'${safeId}','sale')" title="Mở App Zalo nhắc Sale phụ trách">Zalo Sale</button>
+    <button type="button" class="zbtn kh" onclick="sendZalo(event,'${safeId}','kh')" title="Mở App Zalo nhắc Khách hàng">Zalo KH</button>
   </span>`;
 }
 
-// Tải số điện thoại Sale từ sheet "Danh mục Sale" (chạy nền, không chặn hiển thị chính)
-function loadSalePhones(){
-  const cbName = "__gvizSaleCb_" + Date.now() + "_" + Math.floor(Math.random()*1e5);
-  const script = document.createElement("script");
-  const cleanup = () => {
-    try { delete window[cbName]; } catch(e){ window[cbName] = undefined; }
-    if (script.parentNode) script.parentNode.removeChild(script);
-  };
-  window[cbName] = (res) => {
-    cleanup();
-    if (!res || !res.table || !res.table.rows) return;
-    res.table.rows.forEach(r => {
-      const c = r.c || [];
-      const name = String((c[1] && (c[1].f || c[1].v)) || "").trim().toUpperCase();
-      const phoneRaw = (c[3] && (c[3].f || c[3].v)) || "";
-      const p = normPhone(phoneRaw);
-      if (name && p) SALE_PHONES[name] = p;
-    });
-  };
-  script.onerror = cleanup;
-  script.src = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?sheet=${encodeURIComponent("Danh mục Sale")}&headers=1&tqx=out:json;responseHandler:${cbName}&_=${Date.now()}`;
-  document.head.appendChild(script);
-}
-
-// ================= DỮ LIỆU & CHUYỂN ĐỔI TỪ 21 CỘT (A..U) =================
+// ================= DỮ LIỆU & CHUYỂN ĐỔI TỪ 21 CỘT (A..U) & DANH MỤC SALE =================
 let D = [];
 let loadSource = "";
+let isLoading = false;
 
 function rowToRecord(cells, idx){
   const val = i => (cells[i] && cells[i].v != null) ? cells[i].v : "";
@@ -386,7 +434,7 @@ function rowToRecord(cells, idx){
   const str = i => String(fmt(i) ?? "").trim();
 
   const id = str(0);
-  const sale = str(1);
+  const sale = normSale(str(1));
   const stOrig = str(2);
   const xe = str(3);
   const kh = str(18);
@@ -408,7 +456,7 @@ function rowToRecord(cells, idx){
 
   return {
     id: id || ("HD" + String(idx + 1).padStart(3, "0")),
-    sale: sale || "Chưa phân bổ",
+    sale: sale || "CHƯA PHÂN BỔ",
     stOrig: stOrig || "Hiệu lực",
     xe: xe || "—",
     bs: str(4) || "—",
@@ -432,7 +480,23 @@ function arrayToRecord(arr, idx){
   return rowToRecord(arr.map(v => ({v, f: v})), idx);
 }
 
-function fetchGvizJSONP(){
+function rowToSale(cells){
+  const str = i => String((cells[i] && (cells[i].f != null ? cells[i].f : cells[i].v)) ?? "").trim();
+  const code = str(0);
+  const name = normSale(str(1));
+  if (!name || /^TÊN SALE$/i.test(name)) return null;
+  return {
+    code,
+    name,
+    fullName: str(2) || name,
+    phone: normPhone(str(3)),
+    unit: str(4),
+    rate: parseNum(str(5)) || 0.01,
+    status: str(6) || "Đang làm việc"
+  };
+}
+
+function gvizJSONP(queryParams){
   return new Promise((resolve, reject) => {
     const cbName = "__gvizCb_" + Date.now() + "_" + Math.floor(Math.random()*1e5);
     const script = document.createElement("script");
@@ -454,81 +518,146 @@ function fetchGvizJSONP(){
         reject(new Error((res && res.errors && res.errors[0] && res.errors[0].detailed_message) || "Không đọc được bảng dữ liệu."));
         return;
       }
-      const rows = (res.table.rows || []).map((r, i) => rowToRecord(r.c || [], i)).filter(Boolean);
-      resolve(rows);
+      resolve(res.table.rows || []);
     };
     script.onerror = () => {
       if (done) return;
       done = true; cleanup();
       reject(new Error("Không thể kết nối Google Sheet (kiểm tra quyền chia sẻ 'Bất kỳ ai có đường liên kết đều có thể xem')."));
     };
-    script.src = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?gid=${SHEET_GID}&headers=1&tqx=out:json;responseHandler:${cbName}&_=${Date.now()}`;
+    script.src = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?${queryParams}&headers=1&tqx=out:json;responseHandler:${cbName}&_=${Date.now()}`;
     document.head.appendChild(script);
   });
 }
 
+async function fetchContractsGviz(){
+  const rawRows = await gvizJSONP(`gid=${SHEET_GID}`);
+  return rawRows.map((r, i) => rowToRecord(r.c || [], i)).filter(Boolean);
+}
+
+async function fetchSalesGviz(){
+  try {
+    const rawRows = await gvizJSONP(`sheet=${encodeURIComponent("Danh mục Sale")}`);
+    return rawRows.map(r => rowToSale(r.c || [])).filter(Boolean);
+  } catch(e) {
+    return [];
+  }
+}
+
 async function fetchFromAppsScript(url){
-  const res = await fetch(url + (url.includes("?") ? "&" : "?") + "gid=" + SHEET_GID + "&_=" + Date.now());
+  const res = await fetch(url + (url.includes("?") ? "&" : "?") + "gid=" + SHEET_GID + "&_=" + Date.now(), { cache: "no-store" });
   if (!res.ok) throw new Error("Apps Script trả về mã lỗi " + res.status);
   const json = await res.json();
   if (!json.ok || !Array.isArray(json.rows)) throw new Error(json.error || "Dữ liệu Apps Script không hợp lệ");
-  return json.rows.map((r, i) => arrayToRecord(r, i)).filter(Boolean);
+  const contracts = json.rows.map((r, i) => arrayToRecord(r, i)).filter(Boolean);
+  const salesList = Array.isArray(json.sales)
+    ? json.sales.map(r => rowToSale(r.map(v => ({v, f: v})))).filter(Boolean)
+    : null;
+  return { contracts, salesList };
 }
 
-async function loadData(showToastFlag){
+function mergeCatalog(remoteSales, contracts){
+  const map = new Map();
+  const put = (s) => {
+    const k = normSale(s.name);
+    if (!k) return;
+    const prev = map.get(k) || {};
+    map.set(k, {
+      code: s.code || prev.code || "",
+      name: k,
+      fullName: s.fullName || prev.fullName || k,
+      phone: s.phone || prev.phone || "",
+      unit: s.unit || prev.unit || "",
+      rate: s.rate || prev.rate || 0.01,
+      status: s.status || prev.status || "Đang làm việc",
+      _pending: Boolean(s._pending && !prev.code)
+    });
+  };
+  (remoteSales || []).forEach(put);
+  getRecentSales().forEach(put);
+  getPendingSales().forEach(s => put({ ...s, _pending: true }));
+  // Tự động bổ sung bất kỳ Sale nào xuất hiện trong hợp đồng nhưng chưa có trong Danh mục Sale
+  (contracts || []).forEach(d => {
+    if (d.sale && d.sale !== "CHƯA PHÂN BỔ" && !map.has(normSale(d.sale))) {
+      put({ name: d.sale, fullName: d.sale });
+    }
+  });
+  SALES_CATALOG = Array.from(map.values());
+  SALE_PHONES = {};
+  SALES_CATALOG.forEach(s => { if (s.phone) SALE_PHONES[normSale(s.name)] = s.phone; });
+}
+
+function renderAll(){
+  refreshFilters();
+  overview();
+  warn();
+  sales();
+  table();
+}
+
+async function loadData(showToastFlag, silent){
+  if (isLoading) return;
+  isLoading = true;
   const btn = $("btnReload");
-  if (btn) { btn.disabled = true; btn.textContent = "↻ Đang tải…"; }
-  $("ftStatus").textContent = "Đang đồng bộ dữ liệu từ Google Sheet (gid=1003)…";
+  if (btn && !silent) { btn.disabled = true; btn.textContent = "↻ Đang tải…"; }
+  if (!silent) $("ftStatus").textContent = "Đang đồng bộ dữ liệu từ Google Sheet (gid=1003)…";
 
   let rows = [];
+  let remoteSales = null;
   let errMsg = "";
   const apiUrl = getApiUrl();
 
   try {
     if (apiUrl) {
       try {
-        rows = await fetchFromAppsScript(apiUrl);
+        const res = await fetchFromAppsScript(apiUrl);
+        rows = res.contracts;
+        remoteSales = res.salesList;
         loadSource = "Apps Script · Google Sheet (gid=1003)";
       } catch(e1) {
-        rows = await fetchGvizJSONP();
+        rows = await fetchContractsGviz();
         loadSource = "Google Sheet trực tiếp (gid=1003)";
       }
     } else {
-      rows = await fetchGvizJSONP();
+      rows = await fetchContractsGviz();
       loadSource = "Google Sheet trực tiếp (gid=1003)";
+    }
+    if (remoteSales === null) {
+      remoteSales = await fetchSalesGviz();
     }
   } catch(e) {
     errMsg = e.message || String(e);
   }
 
-  const pending = getPending();
-  const pendingRecs = pending.map((r, i) => {
-    const rec = arrayToRecord(r, rows.length + i);
-    if (rec) rec._pending = true;
-    return rec;
-  }).filter(Boolean);
+  // Gộp các bản ghi vừa thêm gần đây (tránh gviz trả cache cũ) và các bản ghi chờ đồng bộ
+  const existingIds = new Set(rows.map(r => r.id));
+  const recentRecs = getRecentRows()
+    .map((r, i) => arrayToRecord(r, rows.length + i))
+    .filter(r => r && !existingIds.has(r.id));
+  recentRecs.forEach(r => existingIds.add(r.id));
 
-  if (rows.length || pendingRecs.length) {
-    D = [...rows, ...pendingRecs];
-    refreshFilters();
-    overview();
-    warn();
-    sales();
-    table();
+  const pendingRecs = getPending()
+    .map((r, i) => { const rec = arrayToRecord(r, rows.length + recentRecs.length + i); if (rec) rec._pending = true; return rec; })
+    .filter(r => r && !existingIds.has(r.id));
+
+  if (rows.length || recentRecs.length || pendingRecs.length) {
+    D = [...rows, ...recentRecs, ...pendingRecs];
+    mergeCatalog(remoteSales, D);
+    renderAll();
     const nowStr = new Date().toLocaleTimeString("vi-VN",{hour:"2-digit",minute:"2-digit"});
     const pendTxt = pendingRecs.length ? ` · ${pendingRecs.length} HĐ chờ đồng bộ` : "";
-    $("ftStatus").textContent = `Nguồn dữ liệu: ${loadSource} (${D.length} hợp đồng${pendTxt}) · Cập nhật lúc ${nowStr}`;
-  } else {
-    D = [];
+    $("ftStatus").textContent = `Nguồn dữ liệu: ${loadSource} (${D.length} hợp đồng · ${SALES_CATALOG.length} sale${pendTxt}) · Cập nhật lúc ${nowStr}`;
+  } else if (!D.length) {
+    mergeCatalog(remoteSales, []);
     $("wn").innerHTML = `<div class="warn"><b class="sx">Không thể tải dữ liệu từ Google Sheet (gid=1003)</b><div style="margin-top:6px;font-size:13px">${esc(errMsg)}<br>Vui lòng mở quyền chia sẻ Google Sheet ở chế độ <b>Bất kỳ ai có đường liên kết đều có thể xem</b> hoặc cấu hình <b>⚙ Kết nối ghi</b> bằng Google Apps Script.</div></div>`;
     $("ftStatus").textContent = "Lỗi kết nối Google Sheet (gid=1003).";
   }
 
-  if (btn) { btn.disabled = false; btn.textContent = "↻ Đồng bộ"; }
+  if (btn && !silent) { btn.disabled = false; btn.textContent = "↻ Đồng bộ"; }
   if (showToastFlag && !errMsg) {
-    $("ftStatus").style.color = "var(--fg)";
-    setTimeout(() => $("ftStatus").style.color = "", 1200);
+    showToast(`Đã đồng bộ mới nhất: ${D.length} hợp đồng · ${SALES_CATALOG.length} sale.`, 2400);
   }
+  isLoading = false;
 }
 
 // ================= VẼ GIAO DIỆN (GIỮ NGUYÊN BỐ CỤC) =================
@@ -568,7 +697,8 @@ function overview(){
 
 function getSaleList(){
   const set = new Set();
-  D.forEach(d => { if (d.sale) set.add(d.sale); });
+  SALES_CATALOG.forEach(s => { if (s.name) set.add(normSale(s.name)); });
+  D.forEach(d => { if (d.sale) set.add(normSale(d.sale)); });
   return Array.from(set);
 }
 
@@ -576,9 +706,11 @@ function sales(){
   const col = {c:"#0a7a3d", w:"#c25400", h:"#9a9ca0", r:"#d5001c", b:"#b26a00"};
   const list = getSaleList();
   $("sl").innerHTML = list.map(n => {
-    const a = D.filter(d => d.sale === n);
+    const a = D.filter(d => normSale(d.sale) === n);
+    const meta = SALES_CATALOG.find(s => normSale(s.name) === n);
+    const sub = [meta && meta.code, meta && meta.phone].filter(Boolean).join(" · ");
     return `<div class="card" onclick="go('${esc(n).replace(/'/g,"\\'")}')">
-      <span class="lbl">Sale phụ trách</span><h3>${esc(n)}</h3>
+      <span class="lbl">Sale phụ trách${sub ? " · "+esc(sub) : ""}</span><h3>${esc(n)}${meta && meta._pending ? ' <span class="w" title="Chưa đồng bộ lên Sheet">●</span>' : ''}</h3>
       <div class="stack">${Object.keys(ST).map(k => `<i style="width:${a.length ? (a.filter(d=>d.st===k).length/a.length*100) : 0}%;background:${col[k]}"></i>`).join("")}</div>
       <div class="row2"><span>Số hợp đồng</span><b>${a.length}</b></div>
       <div class="row2"><span>Giá trị xe</span><b>${ty(sum(a,"gt"))}</b></div>
@@ -616,9 +748,9 @@ function refreshFilters(){
 function table(){
   const q = $("q").value.toLowerCase().trim(), s = $("fs").value, t = $("ft").value;
   const a = D.filter(d =>
-    (!s || d.sale === s) &&
+    (!s || normSale(d.sale) === normSale(s)) &&
     (!t || d.st === t) &&
-    (!q || (d.id+" "+d.bs+" "+d.sk+" "+d.sm+" "+d.kh+" "+d.xe+" "+d.gc).toLowerCase().includes(q))
+    (!q || (d.id+" "+d.sale+" "+d.bs+" "+d.sk+" "+d.sm+" "+d.kh+" "+d.xe+" "+d.gc).toLowerCase().includes(q))
   ).sort((x,y) => {
     const vx = x[sk] ?? "", vy = y[sk] ?? "";
     return (vx > vy ? 1 : vx < vy ? -1 : 0) * sd;
@@ -681,7 +813,7 @@ function warn(){
     : `<div class="warn ok"><b>Không có xe nào sắp hết hạn trong 30 ngày tới</b><div class="lbl" style="margin-top:6px">Cập nhật ${dt(NOW)} · ${x} hợp đồng đã quá hạn</div></div>`;
 }
 
-// ================= THÊM HỢP ĐỒNG MỚI & ĐỒNG BỘ GOOGLE SHEET =================
+// ================= THÊM HỢP ĐỒNG MỚI & TỰ ĐỘNG THÊM SALE MỚI =================
 function nextContractId(){
   let maxN = 0;
   D.forEach(d => {
@@ -691,10 +823,19 @@ function nextContractId(){
   return "HD" + String(maxN + 1).padStart(3, "0");
 }
 
+function nextSaleCode(){
+  let maxN = 0;
+  SALES_CATALOG.forEach(s => {
+    const m = String(s.code || "").match(/^S(\d+)$/i);
+    if (m) maxN = Math.max(maxN, parseInt(m[1], 10));
+  });
+  return "S" + String(maxN + 1).padStart(2, "0");
+}
+
 function openAdd(){
   const today = new Date();
   const nextYear = new Date(today); nextYear.setFullYear(nextYear.getFullYear() + 1);
-  const allSales = Array.from(new Set([...getSaleList(), ...DEFAULT_SALES]));
+  const allSales = getSaleList();
   const apiUrl = getApiUrl();
 
   $("dr").innerHTML = `<button class="x" onclick="$('dr').classList.remove('o')" aria-label="Đóng">×</button>
@@ -703,7 +844,8 @@ function openAdd(){
     ${!apiUrl ? `<div class="msg err">Chưa gắn URL Apps Script để ghi tự động lên Sheet. Hợp đồng mới sẽ lưu tạm trên trình duyệt cho đến khi bạn <a href="javascript:openConfig()" style="color:inherit;font-weight:600">cấu hình ⚙ Kết nối ghi</a>.</div>` : ""}
     <form id="fAdd" class="fg" onsubmit="submitContract(event)">
       <div><label>Mã HĐ *</label><input name="id" required value="${esc(nextContractId())}"></div>
-      <div><label>Sale phụ trách *</label><input name="sale" list="dlSales" required placeholder="VD: A DŨNG"><datalist id="dlSales">${allSales.map(s=>`<option value="${esc(s)}">`).join("")}</datalist></div>
+      <div><label>Sale phụ trách * (gõ tên mới để tự tạo)</label><input name="sale" id="iSale" list="dlSales" required placeholder="VD: A DŨNG hoặc tên Sale mới"><datalist id="dlSales">${allSales.map(s=>`<option value="${esc(s)}">`).join("")}</datalist></div>
+      <div class="full"><label>SĐT Sale (tự lưu nếu là Sale mới)</label><input name="salePhone" id="iSalePhone" placeholder="VD: 0931836911 (không bắt buộc)"></div>
       <div class="full"><label>Hiệu xe *</label><input name="xe" required placeholder="VD: PORSCHE MACAN"></div>
       <div><label>Biển số</label><input name="bs" placeholder="VD: 51K-123.45"></div>
       <div><label>Trạng thái gốc</label><select name="stOrig"><option value="Hiệu lực">Hiệu lực</option><option value="RỚT">RỚT</option><option value="BÁN XE">BÁN XE</option></select></div>
@@ -729,6 +871,11 @@ function openAdd(){
       <div class="full" id="fMsg"></div>
     </form>`;
 
+  $("iSale").oninput = () => {
+    const k = normSale($("iSale").value);
+    const p = SALE_PHONES[k] || getSavedPhones()["sale:"+k] || "";
+    if (p) $("iSalePhone").value = p;
+  };
   const calc = () => {
     const gt = Number($("iGt").value)||0, rate = Number($("iRate").value)||0;
     const vcx = Math.round(gt * rate);
@@ -750,11 +897,33 @@ function openAdd(){
   $("dr").classList.add("o");
 }
 
-async function postRowToSheet(apiUrl, row21){
+function openAddSale(){
+  const apiUrl = getApiUrl();
+  $("dr").innerHTML = `<button class="x" onclick="$('dr').classList.remove('o')" aria-label="Đóng">×</button>
+    <span class="lbl">Danh mục Sale</span>
+    <h3>Thêm Sale mới</h3>
+    ${!apiUrl ? `<div class="msg err">Chưa gắn URL Apps Script. Sale mới sẽ lưu tạm trên trình duyệt cho đến khi bạn <a href="javascript:openConfig()" style="color:inherit;font-weight:600">cấu hình ⚙ Kết nối ghi</a>.</div>` : ""}
+    <form class="fg" onsubmit="submitSale(event)">
+      <div><label>Mã Sale</label><input name="code" value="${esc(nextSaleCode())}"></div>
+      <div><label>Tên Sale *</label><input name="name" required placeholder="VD: MINH KHÔI"></div>
+      <div class="full"><label>Họ tên đầy đủ</label><input name="fullName" placeholder="Họ và tên đầy đủ"></div>
+      <div><label>Số điện thoại Zalo</label><input name="phone" placeholder="VD: 0901234567"></div>
+      <div><label>Tỷ lệ mặc định</label><input name="rate" type="number" step="0.001" value="0.01"></div>
+      <div class="full"><label>Đơn vị / Địa chỉ</label><input name="unit" value="TT Porsche SG"></div>
+      <div class="full factions">
+        <button type="submit" class="cta" id="btnSaveSale">Lưu &amp; Đồng bộ Sale</button>
+        <button type="button" class="tg" onclick="$('dr').classList.remove('o')">Hủy</button>
+      </div>
+      <div class="full" id="fSaleMsg"></div>
+    </form>`;
+  $("dr").classList.add("o");
+}
+
+async function postToAppsScript(apiUrl, payload){
   const res = await fetch(apiUrl, {
     method: "POST",
     headers: { "Content-Type": "text/plain;charset=utf-8" },
-    body: JSON.stringify({ action: "append", gid: Number(SHEET_GID), row: row21 })
+    body: JSON.stringify(payload)
   });
   const text = await res.text();
   try {
@@ -767,17 +936,76 @@ async function postRowToSheet(apiUrl, row21){
   }
 }
 
+async function submitSale(ev){
+  ev.preventDefault();
+  const fd = new FormData(ev.target);
+  const g = k => String(fd.get(k) || "").trim();
+  const name = normSale(g("name"));
+  const phone = normPhone(g("phone"));
+  const saleObj = {
+    code: g("code") || nextSaleCode(),
+    name,
+    fullName: g("fullName") || g("name"),
+    phone,
+    unit: g("unit") || "TT Porsche SG",
+    rate: Number(g("rate")) || 0.01,
+    status: "Đang làm việc"
+  };
+
+  if (phone) savePhone("sale:" + name, phone);
+  const btn = $("btnSaveSale"), msg = $("fSaleMsg"), apiUrl = getApiUrl();
+
+  if (!apiUrl) {
+    const ps = getPendingSales();
+    ps.push(saleObj);
+    setPendingSales(ps);
+    mergeCatalog(SALES_CATALOG, D);
+    renderAll();
+    msg.innerHTML = `<div class="msg ok">Đã thêm Sale <b>${esc(name)}</b> trên giao diện (chờ đồng bộ Sheet).</div>`;
+    return;
+  }
+
+  btn.disabled = true; btn.textContent = "Đang đồng bộ…";
+  msg.innerHTML = "";
+  try {
+    await postToAppsScript(apiUrl, { action: "appendSale", sale: saleObj });
+    addRecentSale(saleObj);
+    mergeCatalog([...SALES_CATALOG, saleObj], D);
+    renderAll();
+    msg.innerHTML = `<div class="msg ok">Đã thêm Sale <b>${esc(name)}</b> và đồng bộ vào tab Danh mục Sale!</div>`;
+    setTimeout(() => { $("dr").classList.remove("o"); loadData(false, true); }, 700);
+  } catch(err) {
+    msg.innerHTML = `<div class="msg err">Lỗi đồng bộ: ${esc(err.message)}</div>`;
+    btn.disabled = false; btn.textContent = "Lưu & Đồng bộ Sale";
+  }
+}
+
 async function submitContract(ev){
   ev.preventDefault();
   const fd = new FormData(ev.target);
   const g = k => String(fd.get(k) || "").trim();
+  const saleName = normSale(g("sale"));
+  const salePhone = normPhone(g("salePhone"));
   const eDate = parseDate(g("e"));
   const stCode = mapStatus(g("stOrig"), "", eDate);
   const stEffLabel = g("stOrig") === "Hiệu lực" ? (ST[stCode] || "Còn hiệu lực") : g("stOrig");
 
+  if (salePhone) savePhone("sale:" + saleName, salePhone);
+
+  const isNewSale = !SALES_CATALOG.some(s => normSale(s.name) === saleName);
+  const newSaleObj = isNewSale ? {
+    code: nextSaleCode(),
+    name: saleName,
+    fullName: g("sale"),
+    phone: salePhone,
+    unit: "TT Porsche SG",
+    rate: Number(g("rate")) || 0.01,
+    status: "Đang làm việc"
+  } : null;
+
   const row21 = [
     g("id"),
-    g("sale").toUpperCase(),
+    saleName,
     g("stOrig"),
     g("xe").toUpperCase(),
     g("bs"),
@@ -807,51 +1035,120 @@ async function submitContract(ev){
     const pending = getPending();
     pending.push(row21);
     setPending(pending);
+    if (newSaleObj) {
+      const ps = getPendingSales();
+      ps.push(newSaleObj);
+      setPendingSales(ps);
+    }
     const rec = arrayToRecord(row21, D.length);
     if (rec) { rec._pending = true; D.push(rec); }
-    refreshFilters(); overview(); warn(); sales(); table();
-    msg.innerHTML = `<div class="msg ok">Đã thêm <b>${esc(row21[0])}</b> trên giao diện (chờ đồng bộ). Hãy mở <b>⚙ Kết nối ghi</b> để đồng bộ lên Google Sheet.</div>`;
+    mergeCatalog(SALES_CATALOG, D);
+    renderAll();
+    msg.innerHTML = `<div class="msg ok">Đã thêm <b>${esc(row21[0])}</b>${newSaleObj ? ` và Sale mới <b>${esc(saleName)}</b>` : ""} trên giao diện (chờ đồng bộ). Hãy mở <b>⚙ Kết nối ghi</b> để đồng bộ lên Google Sheet.</div>`;
     return;
   }
 
   btn.disabled = true; btn.textContent = "Đang đồng bộ…";
   msg.innerHTML = "";
   try {
-    await postRowToSheet(apiUrl, row21);
-    msg.innerHTML = `<div class="msg ok">Đã lưu <b>${esc(row21[0])}</b> và đồng bộ trực tiếp vào Google Sheet (gid=1003)!</div>`;
-    await loadData(false);
-    setTimeout(() => $("dr").classList.remove("o"), 900);
+    await postToAppsScript(apiUrl, {
+      action: "append",
+      gid: Number(SHEET_GID),
+      row: row21,
+      saleInfo: newSaleObj || (salePhone ? { name: saleName, phone: salePhone } : null)
+    });
+
+    // Cập nhật tức thì trên giao diện (không phải chờ cache gviz)
+    addRecentRow(row21);
+    const rec = arrayToRecord(row21, D.length);
+    if (rec) D.push(rec);
+    if (newSaleObj) {
+      addRecentSale(newSaleObj);
+      SALES_CATALOG.push(newSaleObj);
+    }
+    mergeCatalog(SALES_CATALOG, D);
+    renderAll();
+
+    msg.innerHTML = `<div class="msg ok">Đã lưu <b>${esc(row21[0])}</b>${newSaleObj ? ` &amp; tự động bổ sung Sale mới <b>${esc(saleName)}</b>` : ""} vào Google Sheet!</div>`;
+    setTimeout(() => { $("dr").classList.remove("o"); loadData(false, true); }, 700);
   } catch(err) {
     msg.innerHTML = `<div class="msg err">Lỗi đồng bộ: ${esc(err.message)}</div>`;
     btn.disabled = false; btn.textContent = "Lưu & Đồng bộ Sheet";
   }
 }
 
-// ================= CẤU HÌNH APPS SCRIPT ĐỒNG BỘ 2 CHIỀU =================
+// ================= CẤU HÌNH APPS SCRIPT ĐỒNG BỘ 2 CHIỀU (HĐ + DANH MỤC SALE) =================
 const APPS_SCRIPT_CODE = `function doGet(e) {
   var gid = Number((e && e.parameter && e.parameter.gid) || 1003);
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var sheet = ss.getSheets().filter(function(s){ return s.getSheetId() === gid; })[0];
   if (!sheet) return _json({ ok: false, error: "Không tìm thấy sheet gid=" + gid });
-  var values = sheet.getDataRange().getDisplayValues();
-  return _json({ ok: true, rows: values.slice(1) });
+  var rows = sheet.getDataRange().getDisplayValues().slice(1);
+  var saleSheet = ss.getSheetByName("Danh mục Sale");
+  var sales = saleSheet ? saleSheet.getDataRange().getDisplayValues().slice(1) : [];
+  return _json({ ok: true, rows: rows, sales: sales });
 }
 
 function doPost(e) {
   try {
     var data = JSON.parse(e.postData.contents);
-    var gid = Number(data.gid || 1003);
     var ss = SpreadsheetApp.getActiveSpreadsheet();
-    var sheet = ss.getSheets().filter(function(s){ return s.getSheetId() === gid; })[0];
-    if (!sheet) return _json({ ok: false, error: "Không tìm thấy sheet gid=" + gid });
+
     if (data.action === "append" && Array.isArray(data.row)) {
+      var gid = Number(data.gid || 1003);
+      var sheet = ss.getSheets().filter(function(s){ return s.getSheetId() === gid; })[0];
+      if (!sheet) return _json({ ok: false, error: "Không tìm thấy sheet gid=" + gid });
       sheet.appendRow(data.row);
-      return _json({ ok: true });
+      var saleName = String(data.row[1] || "").trim().toUpperCase();
+      var addedSale = false;
+      if (saleName) {
+        addedSale = _ensureSale(ss, saleName, data.saleInfo || {});
+      }
+      return _json({ ok: true, addedSale: addedSale });
     }
+
+    if (data.action === "appendSale" && data.sale) {
+      var sName = String(data.sale.name || "").trim().toUpperCase();
+      var added = _ensureSale(ss, sName, data.sale);
+      return _json({ ok: true, addedSale: added });
+    }
+
     return _json({ ok: false, error: "Yêu cầu không hợp lệ" });
   } catch (err) {
     return _json({ ok: false, error: err.message });
   }
+}
+
+function _ensureSale(ss, saleName, info) {
+  var saleSheet = ss.getSheetByName("Danh mục Sale");
+  if (!saleSheet || !saleName) return false;
+  var vals = saleSheet.getDataRange().getValues();
+  var maxNum = 0, lastRow = 1;
+  for (var i = 1; i < vals.length; i++) {
+    var code = String(vals[i][0] || "").trim();
+    var name = String(vals[i][1] || "").trim().toUpperCase();
+    if (code || name) lastRow = i + 1;
+    var m = code.match(/^S(\\d+)$/i);
+    if (m) maxNum = Math.max(maxNum, parseInt(m[1], 10));
+    if (name === saleName) {
+      if (info && info.phone && !vals[i][3]) saleSheet.getRange(i + 1, 4).setValue(info.phone);
+      return false;
+    }
+  }
+  var nextRow = lastRow + 1;
+  var nextCode = (info && info.code) || ("S" + ("0" + (maxNum + 1)).slice(-2));
+  saleSheet.getRange(nextRow, 1, 1, 9).setValues([[
+    nextCode,
+    saleName,
+    (info && info.fullName) || saleName,
+    (info && info.phone) || "",
+    (info && info.unit) || "TT Porsche SG",
+    (info && info.rate) || 0.01,
+    (info && info.status) || "Đang làm việc",
+    "=COUNTIF('Dữ liệu Hợp đồng'!B:B, B" + nextRow + ")",
+    "=SUMIF('Dữ liệu Hợp đồng'!B:B, B" + nextRow + ", 'Dữ liệu Hợp đồng'!N:N)"
+  ]]);
+  return true;
 }
 
 function _json(obj) {
@@ -862,6 +1159,8 @@ function _json(obj) {
 function openConfig(){
   const cur = getApiUrl();
   const pending = getPending();
+  const pendingSales = getPendingSales();
+  const pendCount = pending.length + pendingSales.length;
   $("dr").innerHTML = `<button class="x" onclick="$('dr').classList.remove('o')" aria-label="Đóng">×</button>
     <span class="lbl">Đồng bộ 2 chiều · Google Sheet</span>
     <h3>Kết nối ghi dữ liệu</h3>
@@ -872,14 +1171,14 @@ function openConfig(){
       </div>
       <div class="full factions" style="margin-top:4px">
         <button class="cta" onclick="saveConfig()">Lưu kết nối</button>
-        ${pending.length ? `<button class="tg" onclick="syncPending()">Đồng bộ ${pending.length} HĐ chờ</button>` : ""}
+        ${pendCount ? `<button class="tg" onclick="syncPending()">Đồng bộ ${pendCount} mục chờ</button>` : ""}
       </div>
       <div class="full" id="cfgMsg"></div>
       <div class="full" style="margin-top:8px;font-size:12px;color:var(--mut)">
-        <b>Hướng dẫn tạo URL trong 30 giây:</b><br>
+        <b>Cập nhật Apps Script (hỗ trợ tự thêm cả Sale mới &amp; Hợp đồng mới):</b><br>
         1. Mở Google Sheet → <b>Tiện ích mở rộng</b> → <b>Apps Script</b>.<br>
-        2. Xóa mã cũ, dán đoạn mã bên dưới rồi bấm <b>Lưu</b>.<br>
-        3. Chọn <b>Triển khai (Deploy)</b> → <b>Tùy chọn triển khai mới</b> → Loại: <b>Ứng dụng web</b> → Quyền truy cập: <b>Bất kỳ ai (Anyone)</b> → <b>Triển khai</b>.<br>
+        2. Thay toàn bộ mã bằng đoạn bên dưới rồi bấm <b>Lưu</b>.<br>
+        3. Chọn <b>Triển khai (Deploy)</b> → <b>Tùy chọn triển khai mới</b> (hoặc <i>Quản lý các bản triển khai → Phiên bản mới</i>) → Quyền truy cập: <b>Bất kỳ ai (Anyone)</b>.<br>
         4. Dán URL <code>/exec</code> nhận được vào ô phía trên.
         <textarea class="codebox" id="asCode" readonly>${esc(APPS_SCRIPT_CODE)}</textarea>
         <button class="tg" style="margin-top:8px" onclick="copyAS()">Sao chép mã Apps Script</button>
@@ -899,16 +1198,25 @@ async function syncPending(){
   const apiUrl = $("iApiUrl").value.trim() || getApiUrl();
   if (!apiUrl) { $("cfgMsg").innerHTML = `<div class="msg err">Vui lòng nhập URL Apps Script trước.</div>`; return; }
   setApiUrl(apiUrl);
-  const pending = getPending();
-  const rest = [];
-  for (const row of pending) {
-    try { await postRowToSheet(apiUrl, row); }
-    catch(e) { rest.push(row); }
+
+  const restSales = [];
+  for (const s of getPendingSales()) {
+    try { await postToAppsScript(apiUrl, { action: "appendSale", sale: s }); addRecentSale(s); }
+    catch(e) { restSales.push(s); }
   }
-  setPending(rest);
-  $("cfgMsg").innerHTML = rest.length
-    ? `<div class="msg err">Còn ${rest.length} hợp đồng chưa đồng bộ được.</div>`
-    : `<div class="msg ok">Đã đồng bộ toàn bộ hợp đồng lên Google Sheet!</div>`;
+  setPendingSales(restSales);
+
+  const restRows = [];
+  for (const row of getPending()) {
+    try { await postToAppsScript(apiUrl, { action: "append", gid: Number(SHEET_GID), row }); addRecentRow(row); }
+    catch(e) { restRows.push(row); }
+  }
+  setPending(restRows);
+
+  const left = restRows.length + restSales.length;
+  $("cfgMsg").innerHTML = left
+    ? `<div class="msg err">Còn ${left} mục chưa đồng bộ được.</div>`
+    : `<div class="msg ok">Đã đồng bộ toàn bộ Hợp đồng &amp; Sale mới lên Google Sheet!</div>`;
   await loadData(false);
 }
 
@@ -919,7 +1227,7 @@ function copyAS(){
   $("cfgMsg").innerHTML = `<div class="msg ok">Đã sao chép mã Apps Script.</div>`;
 }
 
-// ================= ĐIỀU HƯỚNG & GIAO DIỆN SÁNG/TỐI =================
+// ================= ĐIỀU HƯỚNG, TỰ ĐỘNG LÀM MỚI & GIAO DIỆN SÁNG/TỐI =================
 function go(n){ $("fs").value = n; location.hash = "contracts"; }
 function route(){
   const h = location.hash.slice(1), v = ["overview","sales","contracts"].includes(h) ? h : "overview";
@@ -938,8 +1246,11 @@ $("tg").onclick = () => { tm = {auto:"light", light:"dark", dark:"auto"}[tm]; tr
 setTm();
 
 addEventListener("hashchange", route);
+// Tự động làm mới dữ liệu khi quay lại tab hoặc định kỳ mỗi 60 giây
+document.addEventListener("visibilitychange", () => { if (!document.hidden) loadData(false, true); });
+setInterval(() => { if (!document.hidden) loadData(false, true); }, 60000);
+
 route();
-loadSalePhones();
 loadData(false);
 </script>
 </body>
