@@ -18,9 +18,9 @@ nav a.on{border-color:var(--red)}
 .cta:disabled{opacity:.5;cursor:not-allowed}
 .cta-green{background:var(--green);color:#fff;border:1px solid var(--green);padding:10px 16px;font-size:12px;letter-spacing:.04em;cursor:pointer;border-radius:2px;white-space:nowrap;font-weight:600}
 .cta-green:hover{filter:brightness(1.08)}
-.hero{background:var(--hero);color:var(--herofg);padding:72px 32px 56px}
-.hero small{letter-spacing:.2em;text-transform:uppercase;font-size:12px;color:#aaa}
-.hero h1{font-size:clamp(30px,5vw,56px);line-height:1.08;margin:12px 0 0;font-weight:600;max-width:820px}
+.hero{background:linear-gradient(90deg,rgba(1,2,5,.82) 0%,rgba(1,2,5,.52) 55%,rgba(1,2,5,.28) 100%),url("https://i.ibb.co/LdJP1rgK/Cayenne-E4-Headbanner-1600x615.jpg") center/cover no-repeat;background-color:var(--hero);color:var(--herofg);padding:84px 32px 68px}
+.hero small{letter-spacing:.2em;text-transform:uppercase;font-size:12px;color:#e5e5e7;text-shadow:0 1px 6px rgba(0,0,0,.6)}
+.hero h1{font-size:clamp(30px,5vw,56px);line-height:1.08;margin:12px 0 0;font-weight:600;max-width:820px;text-shadow:0 2px 14px rgba(0,0,0,.55)}
 .hero h1 em{font-style:normal;color:var(--red)}
 .wrap{max-width:1280px;margin:0 auto;padding:40px 32px 80px}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));border:1px solid var(--line);margin-top:-1px}
@@ -37,7 +37,7 @@ h2{font-size:26px;font-weight:600;margin:48px 0 20px}
 input,select,textarea{background:var(--bg);color:var(--fg);border:1px solid var(--line);padding:11px 14px;font-size:14px;border-radius:2px;min-width:160px;font-family:inherit}
 input{flex:1;min-width:220px}
 .tw{overflow-x:auto;border:1px solid var(--line)}
-table{border-collapse:collapse;width:100%;min-width:980px;font-size:13px}
+table{border-collapse:collapse;width:100%;min-width:1020px;font-size:13px}
 th{background:var(--soft);text-align:left;padding:12px 14px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--mut);cursor:pointer;white-space:nowrap}
 td{padding:12px 14px;border-top:1px solid var(--line)}tr.row{cursor:pointer}tr.row:hover td{background:var(--soft)}
 .n{text-align:right;white-space:nowrap}
@@ -54,13 +54,15 @@ td{padding:12px 14px;border-top:1px solid var(--line)}tr.row{cursor:pointer}tr.r
 .warn{border:1px solid var(--red);border-left-width:6px;padding:18px 22px;margin:0 0 28px}.warn.ok{border-color:var(--line);border-left-color:#0a7a3d}.sx{color:var(--red)}tr.soon td{background:rgba(213,0,28,.08)}
 .v{display:none}.v.on{display:block}
 footer{border-top:1px solid var(--line);padding:24px 32px;font-size:12px;color:var(--mut);display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;align-items:center}
-/* Nút gửi Zalo tối giản đồng bộ thiết kế */
+/* Nút gửi Zalo & Nút Sửa tối giản đồng bộ thiết kế */
 .st-wrap{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
 .zgrp{display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap}
 .zbtn{background:none;border:1px solid #0068ff;color:#0068ff;padding:2px 8px;font-size:11px;letter-spacing:.03em;cursor:pointer;border-radius:2px;white-space:nowrap;font-family:inherit;line-height:1.45;transition:background .15s,color .15s}
 .zbtn:hover{background:#0068ff;color:#fff}
 .zbtn.kh{border-color:var(--fg);color:var(--fg)}
 .zbtn.kh:hover{background:var(--fg);color:var(--bg)}
+.ebtn{background:none;border:1px solid var(--line);color:var(--fg);padding:3px 10px;font-size:11px;letter-spacing:.03em;cursor:pointer;border-radius:2px;white-space:nowrap;font-family:inherit;line-height:1.45;transition:border-color .15s,background .15s,color .15s}
+.ebtn:hover{border-color:var(--fg);background:var(--fg);color:var(--bg)}
 .warn-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
 .sale-note{color:var(--mut);font-size:12px;white-space:nowrap}
 /* Toast thông báo */
@@ -186,7 +188,6 @@ const LS_PHONES_KEY = "bhx_zalo_phones_v1";
 function lsGet(k, def){ try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch(e){ return def; } }
 function lsSet(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
 
-// Tự động nhận URL Apps Script nếu mở qua link chia sẻ (?api=...)
 (function initApiFromUrl(){
   try {
     const p = new URLSearchParams(location.search);
@@ -213,15 +214,15 @@ function savePhone(key, phone){
   lsSet(LS_PHONES_KEY, m);
 }
 
-function addRecentRow(row21){
+function addRecentRow(row21, oldId){
   const now = Date.now();
-  const list = lsGet(LS_RECENT_ROWS_KEY, []).filter(x => now - x.ts < 600000 && x.row[0] !== row21[0]);
-  list.push({ ts: now, row: row21 });
+  const list = lsGet(LS_RECENT_ROWS_KEY, []).filter(x => now - x.ts < 600000 && x.row[0] !== row21[0] && (!oldId || x.row[0] !== oldId));
+  list.push({ ts: now, row: row21, oldId: oldId || row21[0] });
   lsSet(LS_RECENT_ROWS_KEY, list);
 }
 function getRecentRows(){
   const now = Date.now();
-  return lsGet(LS_RECENT_ROWS_KEY, []).filter(x => now - x.ts < 600000).map(x => x.row);
+  return lsGet(LS_RECENT_ROWS_KEY, []).filter(x => now - x.ts < 600000);
 }
 function addRecentSale(saleObj){
   const now = Date.now();
@@ -242,7 +243,6 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
 const normSale = s => String(s || "").trim().toUpperCase().replace(/\s+/g, " ");
 
-// Chuẩn hóa bỏ dấu tiếng Việt & ký tự đặc biệt để tìm kiếm gần đúng
 function stripAccents(s){
   return String(s || "")
     .normalize("NFD")
@@ -261,14 +261,11 @@ function matchRecord(d, qRaw){
   const hayCompact = normCompact(fields);
 
   const qCompact = normCompact(qRaw);
-  // 1. Khớp chuỗi liền không dấu/không ký tự ngăn cách (vd: "51L59400" khớp "51L – 594.00")
   if (qCompact && hayCompact.includes(qCompact)) return true;
 
-  // 2. Khớp tất cả các từ khóa rời (không phân biệt dấu, thứ tự tự do)
   const tokens = stripAccents(qRaw).split(/[^a-z0-9]+/).filter(Boolean);
   if (tokens.length && tokens.every(tok => hayPlain.includes(tok) || hayCompact.includes(tok))) return true;
 
-  // 3. Khớp gần đúng theo trình tự ký tự trên từng trường chính (biển số, mã HĐ, số khung, hiệu xe, khách hàng)
   if (qCompact.length >= 4) {
     const targets = [d.bs, d.id, d.xe, d.kh, d.sk].map(normCompact);
     for (const t of targets) {
@@ -773,18 +770,25 @@ async function loadData(showToastFlag, silent){
     errMsg = e.message || String(e);
   }
 
-  const existingIds = new Set(rows.map(r => r.id));
-  const recentRecs = getRecentRows()
-    .map((r, i) => arrayToRecord(r, rows.length + i))
-    .filter(r => r && !existingIds.has(r.id));
-  recentRecs.forEach(r => existingIds.add(r.id));
+  // Hợp nhất dữ liệu từ Sheet với các bản ghi mới thêm/vừa sửa gần đây
+  const merged = [...rows];
+  getRecentRows().forEach(item => {
+    const rec = arrayToRecord(item.row, merged.length);
+    if (!rec) return;
+    const idx = merged.findIndex(r => r.id === item.oldId || r.id === rec.id);
+    if (idx >= 0) merged[idx] = rec;
+    else merged.push(rec);
+  });
+  getPending().forEach(r => {
+    const rec = arrayToRecord(r, merged.length);
+    if (!rec) return;
+    const idx = merged.findIndex(x => x.id === rec.id);
+    if (idx >= 0) merged[idx] = rec;
+    else merged.push(rec);
+  });
 
-  const pendingRecs = getPending()
-    .map((r, i) => arrayToRecord(r, rows.length + recentRecs.length + i))
-    .filter(r => r && !existingIds.has(r.id));
-
-  if (rows.length || recentRecs.length || pendingRecs.length) {
-    D = [...rows, ...recentRecs, ...pendingRecs];
+  if (merged.length) {
+    D = merged;
     mergeCatalog(remoteSales, D);
     renderAll();
     const nowStr = new Date().toLocaleTimeString("vi-VN",{hour:"2-digit",minute:"2-digit"});
@@ -871,7 +875,8 @@ const cols = [
   ["tong","Tổng phí BH","n"],
   ["e","Hiệu lực đến"],
   ["st","Tình trạng"],
-  ["kh","Khách hàng"]
+  ["kh","Khách hàng"],
+  ["","Thao tác","n"]
 ];
 let sk = "id", sd = 1;
 $("th").innerHTML = cols.map(c => `<th data-k="${c[0]}" class="${c[2]||""}">${c[1]}</th>`).join("");
@@ -897,29 +902,38 @@ function table(){
     const vx = x[sk] ?? "", vy = y[sk] ?? "";
     return (vx > vy ? 1 : vx < vy ? -1 : 0) * sd;
   });
-  $("tb").innerHTML = a.map(d => `<tr class="row${d.st==="w"?" soon":""}" onclick="open1('${esc(d.id).replace(/'/g,"\\'")}')">
-    <td>${esc(d.id)}</td>
-    <td>${esc(d.sale)}</td>
-    <td>${esc(d.xe)}</td>
-    <td>${esc(d.bs)}</td>
-    <td class="n">${vnd(d.gt)}</td>
-    <td class="n">${vnd(d.tong)}</td>
-    <td>${dt(d.e)}</td>
-    <td><span class="st-wrap">${tag(d.st)}${d.st==="w" ? zaloButtonsHtml(d.id) : ""}</span></td>
-    <td>${esc(d.kh)}</td>
-  </tr>`).join("");
+  $("tb").innerHTML = a.map(d => {
+    const safeId = esc(d.id).replace(/'/g,"\\'");
+    return `<tr class="row${d.st==="w"?" soon":""}" onclick="open1('${safeId}')">
+      <td>${esc(d.id)}</td>
+      <td>${esc(d.sale)}</td>
+      <td>${esc(d.xe)}</td>
+      <td>${esc(d.bs)}</td>
+      <td class="n">${vnd(d.gt)}</td>
+      <td class="n">${vnd(d.tong)}</td>
+      <td>${dt(d.e)}</td>
+      <td><span class="st-wrap">${tag(d.st)}${d.st==="w" ? zaloButtonsHtml(d.id) : ""}</span></td>
+      <td>${esc(d.kh)}</td>
+      <td class="n"><button type="button" class="ebtn" onclick="openEdit(event,'${safeId}')">Sửa</button></td>
+    </tr>`;
+  }).join("");
   $("cnt").textContent = a.length + " hợp đồng · Tổng phí " + vnd(sum(a,"tong")) + " VNĐ";
 }
 
 function open1(id){
   const d = D.find(x => x.id === id);
   if (!d) return;
+  const safeId = esc(d.id).replace(/'/g,"\\'");
   const r = (k,v) => `<div class="row2"><span>${k}</span><b style="text-align:right">${esc(v)}</b></div>`;
   const rateStr = d.rate ? ((d.rate * 100).toLocaleString("vi-VN",{maximumFractionDigits:2}) + "%") : "—";
   $("dr").innerHTML = `<button class="x" onclick="$('dr').classList.remove('o')" aria-label="Đóng">×</button>
     <span class="lbl">${esc(d.id)} · ${esc(d.sale)}</span>
     <h3>${esc(d.xe)}</h3>
-    <div class="st-wrap" style="margin-top:4px">${tag(d.st)}${d.st==="w" ? zaloButtonsHtml(d.id) : ""}</div>
+    <div class="st-wrap" style="margin-top:6px">
+      ${tag(d.st)}
+      ${d.st==="w" ? zaloButtonsHtml(d.id) : ""}
+      <button type="button" class="ebtn" onclick="openEdit(event,'${safeId}')">✎ Sửa hợp đồng</button>
+    </div>
     <div style="margin-top:20px">
       ${r("Chủ xe / Khách hàng", d.kh)}
       ${r("Biển số", d.bs)}
@@ -956,7 +970,7 @@ function warn(){
     : `<div class="warn ok"><b>Không có xe nào sắp hết hạn trong 30 ngày tới</b><div class="lbl" style="margin-top:6px">Cập nhật ${dt(NOW)} · ${x} hợp đồng đã quá hạn</div></div>`;
 }
 
-// ================= THÊM HỢP ĐỒNG MỚI & TỰ ĐỘNG THÊM SALE MỚI =================
+// ================= THÊM / SỬA HỢP ĐỒNG & TỰ ĐỘNG THÊM SALE MỚI =================
 function nextContractId(){
   let maxN = 0;
   D.forEach(d => {
@@ -975,50 +989,86 @@ function nextSaleCode(){
   return "S" + String(maxN + 1).padStart(2, "0");
 }
 
-function openAdd(){
+function cleanDash(v){ return (v && v !== "—") ? v : ""; }
+
+function openContractForm(editRec){
+  const isEdit = Boolean(editRec);
   const today = new Date();
   const nextYear = new Date(today); nextYear.setFullYear(nextYear.getFullYear() + 1);
   const allSales = getSaleList();
 
+  const d = editRec || {
+    id: nextContractId(),
+    sale: "",
+    stOrig: "Hiệu lực",
+    xe: "",
+    bs: "",
+    sk: "",
+    sm: "",
+    nam: today.getFullYear(),
+    cho: 5,
+    gt: 0,
+    rate: 0.01,
+    vcx: 0,
+    td: 530700,
+    tong: 530700,
+    dk: "BS02, 04, 05, 06",
+    s: today,
+    e: nextYear,
+    kh: "",
+    dc: "",
+    gc: ""
+  };
+
+  const saleKey = normSale(d.sale);
+  const salePhoneInit = saleKey ? (SALE_PHONES[saleKey] || getSavedPhones()["sale:"+saleKey] || "") : "";
+  const stOrigVal = (d.stOrig === "R" || d.stOrig === "RỚT") ? "RỚT" : (d.stOrig === "BÁN XE" ? "BÁN XE" : "Hiệu lực");
+
   $("dr").innerHTML = `<button class="x" onclick="$('dr').classList.remove('o');closeDatePicker()" aria-label="Đóng">×</button>
-    <span class="lbl">Hợp đồng mới · gid=1003</span>
-    <h3>Thêm hợp đồng</h3>
+    <span class="lbl">${isEdit ? "Chỉnh sửa hợp đồng · "+esc(d.id) : "Hợp đồng mới · gid=1003"}</span>
+    <h3>${isEdit ? "Sửa hợp đồng" : "Thêm hợp đồng"}</h3>
     <form id="fAdd" class="fg" onsubmit="submitContract(event)">
-      <div><label>Mã HĐ *</label><input name="id" required value="${esc(nextContractId())}"></div>
-      <div><label>Sale phụ trách * (gõ tên mới để tự tạo)</label><input name="sale" id="iSale" list="dlSales" required placeholder="VD: A DŨNG hoặc tên Sale mới"><datalist id="dlSales">${allSales.map(s=>`<option value="${esc(s)}">`).join("")}</datalist></div>
-      <div class="full"><label>SĐT Sale (tự lưu nếu là Sale mới)</label><input name="salePhone" id="iSalePhone" placeholder="VD: 0931836911 (không bắt buộc)"></div>
-      <div class="full"><label>Hiệu xe *</label><input name="xe" required placeholder="VD: PORSCHE MACAN"></div>
-      <div><label>Biển số</label><input name="bs" placeholder="VD: 51K-123.45"></div>
-      <div><label>Trạng thái gốc</label><select name="stOrig"><option value="Hiệu lực">Hiệu lực</option><option value="RỚT">RỚT</option><option value="BÁN XE">BÁN XE</option></select></div>
-      <div><label>Số khung</label><input name="sk" placeholder="WP1ZZZ..."></div>
-      <div><label>Số máy</label><input name="sm"></div>
-      <div><label>Năm SX</label><input name="nam" type="number" value="${today.getFullYear()}"></div>
-      <div><label>Số chỗ</label><input name="cho" type="number" value="5"></div>
-      <div><label>Giá trị xe (VNĐ)</label><input name="gt" id="iGt" type="number" step="1000000" min="0" value="0"></div>
-      <div><label>Tỷ lệ VCX (vd: 0.01 = 1%)</label><input name="rate" id="iRate" type="number" step="0.0001" min="0" value="0.01"></div>
-      <div><label>Phí Vật chất xe (VNĐ)</label><input name="vcx" id="iVcx" type="number" min="0" value="0"></div>
-      <div><label>Phí TNDS (VNĐ)</label><input name="td" id="iTd" type="number" min="0" value="530700"></div>
-      <div class="full"><label>Tổng phí BH (VNĐ)</label><input name="tong" id="iTong" type="number" min="0" value="530700"></div>
-      <div class="full"><label>Điều khoản BS</label><input name="dk" value="BS02, 04, 05, 06"></div>
+      <input type="hidden" name="mode" value="${isEdit ? "edit" : "add"}">
+      <input type="hidden" name="oldId" value="${isEdit ? esc(d.id) : ""}">
+      <div><label>Mã HĐ *</label><input name="id" required value="${esc(d.id)}"></div>
+      <div><label>Sale phụ trách * (gõ tên mới để tự tạo)</label><input name="sale" id="iSale" list="dlSales" required value="${esc(d.sale)}" placeholder="VD: A DŨNG hoặc tên Sale mới"><datalist id="dlSales">${allSales.map(s=>`<option value="${esc(s)}">`).join("")}</datalist></div>
+      <div class="full"><label>SĐT Sale (tự lưu nếu là Sale mới)</label><input name="salePhone" id="iSalePhone" value="${esc(salePhoneInit)}" placeholder="VD: 0931836911 (không bắt buộc)"></div>
+      <div class="full"><label>Hiệu xe *</label><input name="xe" required value="${esc(cleanDash(d.xe))}" placeholder="VD: PORSCHE MACAN"></div>
+      <div><label>Biển số</label><input name="bs" value="${esc(cleanDash(d.bs))}" placeholder="VD: 51K-123.45"></div>
+      <div><label>Trạng thái gốc</label><select name="stOrig">
+        <option value="Hiệu lực"${stOrigVal==="Hiệu lực"?" selected":""}>Hiệu lực</option>
+        <option value="RỚT"${stOrigVal==="RỚT"?" selected":""}>RỚT</option>
+        <option value="BÁN XE"${stOrigVal==="BÁN XE"?" selected":""}>BÁN XE</option>
+      </select></div>
+      <div><label>Số khung</label><input name="sk" value="${esc(cleanDash(d.sk))}" placeholder="WP1ZZZ..."></div>
+      <div><label>Số máy</label><input name="sm" value="${esc(cleanDash(d.sm))}"></div>
+      <div><label>Năm SX</label><input name="nam" type="number" value="${esc(cleanDash(d.nam))}"></div>
+      <div><label>Số chỗ</label><input name="cho" type="number" value="${esc(cleanDash(d.cho))}"></div>
+      <div><label>Giá trị xe (VNĐ)</label><input name="gt" id="iGt" type="number" step="1000000" min="0" value="${Number(d.gt)||0}"></div>
+      <div><label>Tỷ lệ VCX (vd: 0.01 = 1%)</label><input name="rate" id="iRate" type="number" step="0.0001" min="0" value="${Number(d.rate)||0.01}"></div>
+      <div><label>Phí Vật chất xe (VNĐ)</label><input name="vcx" id="iVcx" type="number" min="0" value="${Number(d.vcx)||0}"></div>
+      <div><label>Phí TNDS (VNĐ)</label><input name="td" id="iTd" type="number" min="0" value="${Number(d.td)||0}"></div>
+      <div class="full"><label>Tổng phí BH (VNĐ)</label><input name="tong" id="iTong" type="number" min="0" value="${Number(d.tong)||0}"></div>
+      <div class="full"><label>Điều khoản BS</label><input name="dk" value="${esc(cleanDash(d.dk) || "BS02, 04, 05, 06")}"></div>
       <div>
         <label>Hiệu lực từ (ngày/tháng/năm) *</label>
         <div class="dp-wrap">
-          <input name="s" id="iS" type="text" inputmode="numeric" placeholder="dd/mm/yyyy" required value="${fmtVN(today)}" onclick="openDatePicker(this)">
+          <input name="s" id="iS" type="text" inputmode="numeric" placeholder="dd/mm/yyyy" required value="${d.s ? fmtVN(d.s) : fmtVN(today)}" onclick="openDatePicker(this)">
           <button type="button" class="dp-btn" onclick="openDatePicker($('iS'))" title="Chọn ngày">📅</button>
         </div>
       </div>
       <div>
         <label>Hiệu lực đến (ngày/tháng/năm) *</label>
         <div class="dp-wrap">
-          <input name="e" id="iE" type="text" inputmode="numeric" placeholder="dd/mm/yyyy" required value="${fmtVN(nextYear)}" onclick="openDatePicker(this)">
+          <input name="e" id="iE" type="text" inputmode="numeric" placeholder="dd/mm/yyyy" required value="${d.e ? fmtVN(d.e) : fmtVN(nextYear)}" onclick="openDatePicker(this)">
           <button type="button" class="dp-btn" onclick="openDatePicker($('iE'))" title="Chọn ngày">📅</button>
         </div>
       </div>
-      <div class="full"><label>Chủ xe / Khách hàng *</label><input name="kh" required placeholder="Họ tên hoặc Tên công ty"></div>
-      <div class="full"><label>Địa chỉ HĐ</label><input name="dc" placeholder="Địa chỉ trên hợp đồng"></div>
-      <div class="full"><label>Ghi chú / Ngân hàng</label><textarea name="gc" placeholder="VD: Có ngân hàng, SĐT khách hàng, HĐ 2 năm..."></textarea></div>
+      <div class="full"><label>Chủ xe / Khách hàng *</label><input name="kh" required value="${esc(cleanDash(d.kh))}" placeholder="Họ tên hoặc Tên công ty"></div>
+      <div class="full"><label>Địa chỉ HĐ</label><input name="dc" value="${esc(cleanDash(d.dc))}" placeholder="Địa chỉ trên hợp đồng"></div>
+      <div class="full"><label>Ghi chú / Ngân hàng</label><textarea name="gc" placeholder="VD: Có ngân hàng, SĐT khách hàng, HĐ 2 năm...">${esc(cleanDash(d.gc))}</textarea></div>
       <div class="full factions">
-        <button type="submit" class="cta" id="btnSave">Lưu &amp; Đồng bộ Sheet</button>
+        <button type="submit" class="cta" id="btnSave">${isEdit ? "Lưu thay đổi & Đồng bộ Sheet" : "Lưu & Đồng bộ Sheet"}</button>
         <button type="button" class="tg" onclick="$('dr').classList.remove('o');closeDatePicker()">Hủy</button>
       </div>
       <div class="full" id="fMsg"></div>
@@ -1043,11 +1093,18 @@ function openAdd(){
   $("iVcx").oninput = calcTong;
   $("iTd").oninput = calcTong;
   $("iS").onchange = () => {
-    const d = parseDate($("iS").value);
-    if (d) { const e = new Date(d); e.setFullYear(e.getFullYear()+1); $("iE").value = fmtVN(e); }
+    const d0 = parseDate($("iS").value);
+    if (d0) { const e0 = new Date(d0); e0.setFullYear(e0.getFullYear()+1); $("iE").value = fmtVN(e0); }
   };
 
   $("dr").classList.add("o");
+}
+
+function openAdd(){ openContractForm(null); }
+function openEdit(ev, id){
+  if (ev) { ev.stopPropagation(); ev.preventDefault(); }
+  const rec = D.find(x => x.id === id);
+  if (rec) openContractForm(rec);
 }
 
 function openAddSale(){
@@ -1137,6 +1194,8 @@ async function submitContract(ev){
   closeDatePicker();
   const fd = new FormData(ev.target);
   const g = k => String(fd.get(k) || "").trim();
+  const isEdit = g("mode") === "edit";
+  const oldId = g("oldId");
   const saleName = normSale(g("sale"));
   const salePhone = normPhone(g("salePhone"));
   const sDate = parseDate(g("s"));
@@ -1189,8 +1248,23 @@ async function submitContract(ev){
   const msg = $("fMsg");
   const apiUrl = getApiUrl();
 
+  const applyLocal = () => {
+    const rec = arrayToRecord(row21, D.length);
+    if (rec) {
+      if (isEdit) {
+        const idx = D.findIndex(x => x.id === oldId || x.id === rec.id);
+        if (idx >= 0) D[idx] = rec; else D.push(rec);
+      } else {
+        D.push(rec);
+      }
+    }
+    if (newSaleObj) SALES_CATALOG.push(newSaleObj);
+    mergeCatalog(SALES_CATALOG, D);
+    renderAll();
+  };
+
   if (!apiUrl) {
-    const pending = getPending();
+    const pending = getPending().filter(r => r[0] !== oldId && r[0] !== row21[0]);
     pending.push(row21);
     setPending(pending);
     if (newSaleObj) {
@@ -1198,11 +1272,8 @@ async function submitContract(ev){
       ps.push(newSaleObj);
       setPendingSales(ps);
     }
-    const rec = arrayToRecord(row21, D.length);
-    if (rec) D.push(rec);
-    mergeCatalog(SALES_CATALOG, D);
-    renderAll();
-    msg.innerHTML = `<div class="msg ok">Đã thêm hợp đồng mới <b>${esc(row21[0])}</b>.</div>`;
+    applyLocal();
+    msg.innerHTML = `<div class="msg ok">${isEdit ? "Đã cập nhật hợp đồng" : "Đã thêm hợp đồng mới"} <b>${esc(row21[0])}</b>.</div>`;
     setTimeout(() => $("dr").classList.remove("o"), 800);
     return;
   }
@@ -1211,27 +1282,22 @@ async function submitContract(ev){
   msg.innerHTML = "";
   try {
     await postToAppsScript(apiUrl, {
-      action: "append",
+      action: isEdit ? "update" : "append",
       gid: Number(SHEET_GID),
+      oldId: isEdit ? oldId : undefined,
       row: row21,
       saleInfo: newSaleObj || (salePhone ? { name: saleName, phone: salePhone } : null)
     });
 
-    addRecentRow(row21);
-    const rec = arrayToRecord(row21, D.length);
-    if (rec) D.push(rec);
-    if (newSaleObj) {
-      addRecentSale(newSaleObj);
-      SALES_CATALOG.push(newSaleObj);
-    }
-    mergeCatalog(SALES_CATALOG, D);
-    renderAll();
+    addRecentRow(row21, isEdit ? oldId : row21[0]);
+    if (newSaleObj) addRecentSale(newSaleObj);
+    applyLocal();
 
-    msg.innerHTML = `<div class="msg ok">Đã thêm hợp đồng mới <b>${esc(row21[0])}</b>.</div>`;
+    msg.innerHTML = `<div class="msg ok">${isEdit ? "Đã cập nhật hợp đồng" : "Đã thêm hợp đồng mới"} <b>${esc(row21[0])}</b>.</div>`;
     setTimeout(() => { $("dr").classList.remove("o"); loadData(false, true); }, 700);
   } catch(err) {
     msg.innerHTML = `<div class="msg err">Lỗi đồng bộ: ${esc(err.message)}</div>`;
-    btn.disabled = false; btn.textContent = "Lưu & Đồng bộ Sheet";
+    btn.disabled = false; btn.textContent = isEdit ? "Lưu thay đổi & Đồng bộ Sheet" : "Lưu & Đồng bộ Sheet";
   }
 }
 
