@@ -1,78 +1,122 @@
-/** Quản lý & Thống kê Bảo hiểm Xe 2025 — Web App + nhắc hết hạn qua email */
-const SHEET_ID = '1u8a8dhuGP6Ha1c4sOAuocIqyYw1WUPLSculjBeEORJg';
-const SHEET_NAME = 'Dữ liệu Hợp đồng';   // tên tab chứa dữ liệu (nếu không thấy sẽ dùng tab gid=1003)
-const EMAILS = '';                        // để trống = gửi cho tài khoản chạy script; nhiều email cách nhau bằng dấu phẩy
-const WARN_DAYS = 30;                     // cảnh báo trước bao nhiêu ngày
-
-function doGet() {
-  return HtmlService.createHtmlOutputFromFile('Index')
-    .setTitle('Quản lý & Thống kê Bảo hiểm Xe 2025')
-    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
-}
-
-function sheet_() {
-  const ss = SpreadsheetApp.openById(SHEET_ID);
-  return ss.getSheetByName(SHEET_NAME) || ss.getSheets().find(s => s.getSheetId() === 1003);
-}
-
-function num_(v) {
-  if (typeof v === 'number') return v;
-  return parseFloat(String(v).replace(/\./g, '').replace(',', '.')) || 0;
-}
-
-function date_(v) {
-  if (v instanceof Date) return Utilities.formatDate(v, Session.getScriptTimeZone(), 'yyyy-MM-dd');
-  const m = String(v).trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-  return m ? m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2) : '';
-}
-
-/** Trả dữ liệu hợp đồng cho giao diện (gọi bằng google.script.run.getData()) */
-function getData() {
-  const v = sheet_().getDataRange().getValues();
-  const hi = v.findIndex(r => String(r[0]).trim().toLowerCase() === 'mã hđ');
-  if (hi < 0) throw new Error('Không tìm thấy dòng tiêu đề "Mã HĐ"');
-  const H = v[hi].map(h => String(h).trim().toLowerCase());
-  const c = k => H.findIndex(h => h.indexOf(k) === 0);
-  const I = {
-    id: 0, sale: c('sale'), xe: c('hiệu xe'), bs: c('biển số'), sk: c('số khung'), sm: c('số máy'), nam: c('năm sx'),
-    gt: c('giá trị xe'), vcx: c('phí vật chất'), td: c('phí tnds'), bsx: c('điều khoản'), s: c('hiệu lực từ'),
-    e: c('hiệu lực đến'), tt: c('tình trạng'), kh: c('chủ xe'), dc: c('địa chỉ'), gc: c('ghi chú')
-  };
-  const t = (r, k) => (I[k] >= 0 ? String(r[I[k]]).trim() : '');
-  return v.slice(hi + 1)
-    .filter(r => /^HD/i.test(String(r[0]).trim()))
-    .map(r => {
-      const raw = t(r, 'tt').toUpperCase();
-      return {
-        id: String(r[0]).trim(), sale: t(r, 'sale'), xe: t(r, 'xe'), bs: t(r, 'bs'), sk: t(r, 'sk'), sm: t(r, 'sm'),
-        nam: num_(r[I.nam]), gt: num_(r[I.gt]) / 1e6, vcx: num_(r[I.vcx]) / 1e6, td: num_(r[I.td]) / 1e6,
-        bsx: t(r, 'bsx'), s: date_(r[I.s]), e: date_(r[I.e]),
-        st: raw.indexOf('BÁN') === 0 ? 'b' : (raw === 'R' || raw.indexOf('RỚT') === 0) ? 'r' : 'c',
-        kh: t(r, 'kh'), dc: t(r, 'dc'), gc: t(r, 'gc')
-      };
-    })
-    .filter(d => d.s && d.e);
-}
-
-/** Gửi email các HĐ còn hiệu lực sẽ hết hạn trong WARN_DAYS ngày tới */
-function dailyReminder() {
-  const today = new Date(); today.setHours(0, 0, 0, 0);
-  const soon = getData().filter(d => d.st === 'c')
-    .map(d => ({ d: d, n: Math.ceil((new Date(d.e + 'T00:00:00') - today) / 864e5) }))
-    .filter(x => x.n >= 0 && x.n <= WARN_DAYS)
-    .sort((a, b) => a.n - b.n);
-  if (!soon.length) return;
-  const rows = soon.map(x => '<tr><td>' + x.d.id + '</td><td>' + x.d.xe + '</td><td>' + x.d.bs + '</td><td>' + x.d.kh +
-    '</td><td>' + x.d.sale + '</td><td>' + x.d.e.split('-').reverse().join('/') + '</td><td><b>' + (x.n === 0 ? 'Hôm nay' : x.n + ' ngày') + '</b></td></tr>').join('');
-  MailApp.sendEmail({
-    to: EMAILS || Session.getEffectiveUser().getEmail(),
-    subject: '[Bảo hiểm xe] ' + soon.length + ' xe sắp hết hạn trong ' + WARN_DAYS + ' ngày tới',
-    htmlBody: '<p>Các hợp đồng sắp hết hạn:</p><table border="1" cellpadding="6" style="border-collapse:collapse"><tr><th>Mã HĐ</th><th>Xe</th><th>Biển số</th><th>Khách hàng</th><th>Sale</th><th>Hết hạn</th><th>Còn lại</th></tr>' + rows + '</table>'
-  });
-}
-
-/** Chạy 1 lần: đặt lịch gửi nhắc mỗi ngày lúc 8h */
-function setupTrigger() {
-  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'dailyReminder').forEach(t => ScriptApp.deleteTrigger(t));
-  ScriptApp.newTrigger('dailyReminder').timeBased().everyDays(1).atHour(8).create();
-}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Quản lý & Thống kê Bảo hiểm Xe 2025</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#fff;--fg:#010205;--mut:#6b6d70;--line:#e3e4e5;--soft:#f5f5f6;--red:#d5001c;--hero:#010205;--herofg:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0e0e12;--fg:#f2f2f3;--mut:#9a9ca0;--line:#2a2b30;--soft:#17171c;--hero:#000;--herofg:#fff}}
+:root[data-theme=dark]{--bg:#0e0e12;--fg:#f2f2f3;--mut:#9a9ca0;--line:#2a2b30;--soft:#17171c;--hero:#000;--herofg:#fff}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 "Helvetica Neue",Arial,sans-serif}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:32px;padding:0 32px;height:64px;overflow-x:auto}
+.logo{font-weight:700;letter-spacing:.32em;font-size:15px;white-space:nowrap}
+nav{display:flex;gap:28px;flex:1}nav a{color:var(--fg);text-decoration:none;font-size:14px;padding:22px 0;border-bottom:2px solid transparent;white-space:nowrap}
+nav a.on{border-color:var(--red)}
+.cta{background:var(--red);color:#fff;border:0;padding:11px 22px;font-size:13px;letter-spacing:.04em;cursor:pointer;border-radius:2px;white-space:nowrap}
+.hero{background:var(--hero);color:var(--herofg);padding:72px 32px 56px}
+.hero small{letter-spacing:.2em;text-transform:uppercase;font-size:12px;color:#aaa}
+.hero h1{font-size:clamp(30px,5vw,56px);line-height:1.08;margin:12px 0 0;font-weight:600;max-width:820px}
+.hero h1 em{font-style:normal;color:var(--red)}
+.wrap{max-width:1280px;margin:0 auto;padding:40px 32px 80px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));border:1px solid var(--line);margin-top:-1px}
+.kpi{padding:24px;border-right:1px solid var(--line)}.kpi:last-child{border:0}
+.kpi b{display:block;font-size:30px;font-weight:600;margin-top:6px}.kpi span,.lbl{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--mut)}
+h2{font-size:26px;font-weight:600;margin:48px 0 20px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:24px}
+.card{border:1px solid var(--line);padding:24px}
+.bar{display:grid;grid-template-columns:96px 1fr 90px;gap:12px;align-items:center;font-size:13px;margin:10px 0}
+.bar i{display:block;height:8px;background:var(--fg);border-radius:1px}.bar i.r{background:var(--red)}.bar span:last-child{text-align:right;color:var(--mut)}
+.tools{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+input,select{background:var(--bg);color:var(--fg);border:1px solid var(--line);padding:11px 14px;font-size:14px;border-radius:2px;min-width:160px}
+input{flex:1;min-width:220px}
+.tw{overflow-x:auto;border:1px solid var(--line)}
+table{border-collapse:collapse;width:100%;min-width:980px;font-size:13px}
+th{background:var(--soft);text-align:left;padding:12px 14px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--mut);cursor:pointer;white-space:nowrap}
+td{padding:12px 14px;border-top:1px solid var(--line)}tr.row{cursor:pointer}tr.row:hover td{background:var(--soft)}
+.n{text-align:right;white-space:nowrap}
+.tag{display:inline-block;padding:2px 10px;border:1px solid;font-size:11px;letter-spacing:.04em;white-space:nowrap}
+.c{color:#0a7a3d}.h{color:var(--mut)}.r{color:var(--red)}.b{color:#b26a00}
+.sales{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:24px}
+.sales .card{cursor:pointer}.sales .card:hover{border-color:var(--fg)}
+.sales h3{margin:6px 0 16px;font-size:22px;font-weight:600}
+.row2{display:flex;justify-content:space-between;font-size:13px;padding:6px 0;border-top:1px solid var(--line)}
+.stack{display:flex;height:6px;margin:16px 0 6px;background:var(--soft)}.stack i{display:block}
+#dr{position:fixed;inset:0 0 0 auto;width:min(440px,100%);background:var(--bg);border-left:1px solid var(--line);padding:calc(28px + env(safe-area-inset-top,0px)) 28px 28px;overflow:auto;transform:translateX(100%);transition:transform .25s;z-index:9}
+#dr.o{transform:none}#dr h3{font-size:22px;margin:8px 0 4px}#dr .x{float:right;background:none;border:0;font-size:26px;color:var(--fg);cursor:pointer}
+.tg{background:none;border:1px solid var(--line);color:var(--fg);padding:10px 14px;font-size:12px;cursor:pointer;border-radius:2px;white-space:nowrap}.w{color:#c25400}
+.warn{border:1px solid var(--red);border-left-width:6px;padding:18px 22px;margin:0 0 28px}.warn.ok{border-color:var(--line);border-left-color:#0a7a3d}.sx{color:var(--red)}tr.soon td{background:rgba(213,0,28,.08)}
+.v{display:none}.v.on{display:block}
+footer{border-top:1px solid var(--line);padding:24px 32px;font-size:12px;color:var(--mut)}
+@media(max-width:640px){header,.hero,.wrap{padding-left:16px;padding-right:16px}header{gap:20px}.bar{grid-template-columns:70px 1fr 70px}}
+</style>
+</head>
+<body>
+<header><div class="logo">BẢO HIỂM XE</div>
+<nav><a href="#overview" data-v="overview">Tổng quan &amp; Thống kê</a><a href="#sales" data-v="sales">Danh mục Sale</a><a href="#contracts" data-v="contracts">Dữ liệu Hợp đồng</a></nav>
+<button class="tg" id="tg" title="Giao diện: Tự động theo hệ thống / Sáng / Tối"></button><button class="cta" onclick="show('contracts')">Xem hợp đồng</button></header>
+<section class="hero"><small>Năm 2025 · Mockup</small><h1>Quản lý bảo hiểm xe. <em>Rõ ràng</em> từng hợp đồng.</h1></section>
+<main class="wrap"><div id="wn"></div>
+<div class="v" id="overview"><div class="kpis" id="kpis"></div>
+<div class="grid"><div class="card"><div class="lbl">Tổng phí BH theo dòng xe</div><div id="c1"></div></div>
+<div class="card"><div class="lbl">Tổng phí BH theo tháng hiệu lực từ</div><div id="c2"></div></div>
+<div class="card"><div class="lbl">Hợp đồng theo tình trạng</div><div id="c3"></div></div></div></div>
+<div class="v" id="sales"><h2 style="margin-top:0">Danh mục Sale</h2><div class="sales" id="sl"></div></div>
+<div class="v" id="contracts"><h2 style="margin-top:0">Dữ liệu Hợp đồng</h2>
+<div class="tools"><input id="q" placeholder="Tìm mã HĐ, biển số, khách hàng, hiệu xe…"><select id="fs"></select><select id="ft"></select></div>
+<div class="tw"><table><thead><tr id="th"></tr></thead><tbody id="tb"></tbody></table></div><p class="lbl" id="cnt"></p></div>
+</main>
+<aside id="dr"></aside>
+<footer><span id="ld"></span> · <a href="#" onclick="load();return false" style="color:inherit">Làm mới</a> · Nguồn: Google Sheet “Quản lý &amp; Thống kê Bảo hiểm Xe 2025”</footer>
+<script>
+const ST={c:"Còn hiệu lực",w:"Sắp hết hạn",h:"Đã hết hạn",r:"Rớt",b:"Bán xe"};
+const NOW=new Date();NOW.setHours(0,0,0,0);
+const eff=(s,e)=>{if(s!="c"&&s!="h")return s;const n=Math.ceil((e-NOW)/864e5);return n<0?"h":n<=30?"w":"c"};
+let D=[];const prep=r=>{const s=new Date(r.s+"T00:00:00"),e=new Date(r.e+"T00:00:00");return Object.assign(r,{s,e,tong:r.vcx+r.td,st:eff(r.st,e),days:Math.ceil((e-NOW)/864e5)})};
+const $=id=>document.getElementById(id),vnd=m=>Math.round(m*1e6).toLocaleString("vi-VN"),ty=m=>(m/1000).toLocaleString("vi-VN",{maximumFractionDigits:2})+" tỷ",tr=m=>m.toLocaleString("vi-VN",{maximumFractionDigits:1})+" tr";
+const dt=d=>d.toLocaleDateString("vi-VN"),sum=(a,k)=>a.reduce((x,y)=>x+y[k],0);
+const line=x=>{x=x.toUpperCase();for(const k of["PANAMERA","CAYENNE","MACAN","TAYCAN","718","911"])if(x.includes(k))return k[0]+k.slice(1).toLowerCase();return x.includes("PORSCHE")?"Porsche khác":"Hãng khác"};
+const tag=s=>`<span class="tag ${s}">${ST[s]}</span>`;
+function bars(el,rows,fmt,red){const m=Math.max(...rows.map(r=>r[1]));$(el).innerHTML=rows.map(r=>`<div class="bar"><span>${r[0]}</span><i class="${red?"r":""}" style="width:${r[1]/m*100}%"></i><span>${fmt(r[1])}</span></div>`).join("")}
+function group(f,v){const o={};D.forEach(d=>{const k=f(d);o[k]=(o[k]||0)+v(d)});return Object.entries(o)}
+function overview(){const c=D.filter(d=>d.st=="c").length,w=D.filter(d=>d.st=="w").length;
+$("kpis").innerHTML=[["Tổng hợp đồng",D.length],["Tổng giá trị xe",ty(sum(D,"gt"))],["Tổng phí BH",ty(sum(D,"tong"))],["Phí TNDS",tr(sum(D,"td"))],["Còn hiệu lực",c],["Sắp hết hạn ≤30 ngày",w]].map(k=>`<div class="kpi"><span>${k[0]}</span><b>${k[1]}</b></div>`).join("");
+bars("c1",group(d=>line(d.xe),d=>d.tong).sort((a,b)=>b[1]-a[1]),tr,1);
+const mo=group(d=>d.s.getFullYear()+"-"+String(d.s.getMonth()+1).padStart(2,"0"),d=>d.tong).sort();
+bars("c2",mo.map(r=>[r[0].slice(5)+"/"+r[0].slice(2,4),r[1]]),tr);
+bars("c3",group(d=>ST[d.st],d=>1).sort((a,b)=>b[1]-a[1]),v=>v+" HĐ",1)}
+function sales(){const col={c:"#0a7a3d",w:"#c25400",h:"#9a9ca0",r:"#d5001c",b:"#b26a00"};
+$("sl").innerHTML=[...new Set(D.map(d=>d.sale))].map(n=>{const a=D.filter(d=>d.sale==n);
+return`<div class="card" onclick="go('${n}')"><span class="lbl">Sale phụ trách</span><h3>${n}</h3>
+<div class="stack">${Object.keys(ST).map(k=>`<i style="width:${a.filter(d=>d.st==k).length/a.length*100}%;background:${col[k]}"></i>`).join("")}</div>
+<div class="row2"><span>Số hợp đồng</span><b>${a.length}</b></div><div class="row2"><span>Giá trị xe</span><b>${ty(sum(a,"gt"))}</b></div><div class="row2"><span>Tổng phí BH</span><b>${ty(sum(a,"tong"))}</b></div>
+<div class="row2"><span>Rớt / Bán xe</span><b>${a.filter(d=>d.st=="r").length} / ${a.filter(d=>d.st=="b").length}</b></div></div>`}).join("")}
+const cols=[["id","Mã HĐ"],["sale","Sale"],["xe","Hiệu xe"],["bs","Biển số"],["gt","Giá trị xe","n"],["tong","Tổng phí BH","n"],["e","Hiệu lực đến"],["st","Tình trạng"],["kh","Khách hàng"]];
+let sk="id",sd=1;$("th").innerHTML=cols.map(c=>`<th data-k="${c[0]}" class="${c[2]||""}">${c[1]}</th>`).join("");
+$("th").onclick=e=>{const k=e.target.dataset.k;if(!k)return;sd=sk==k?-sd:1;sk=k;table()};
+const fillSel=()=>{const v=$("fs").value;$("fs").innerHTML='<option value="">Tất cả sale</option>'+[...new Set(D.map(d=>d.sale))].map(n=>`<option>${n}</option>`).join("");$("fs").value=v};
+$("ft").innerHTML='<option value="">Tất cả tình trạng</option>'+Object.entries(ST).map(([k,v])=>`<option value="${k}">${v}</option>`).join("");
+["q","fs","ft"].forEach(i=>$(i).oninput=table);
+function table(){const q=$("q").value.toLowerCase(),s=$("fs").value,t=$("ft").value;
+const a=D.filter(d=>(!s||d.sale==s)&&(!t||d.st==t)&&(!q||(d.id+d.bs+d.kh+d.xe).toLowerCase().includes(q))).sort((x,y)=>(x[sk]>y[sk]?1:x[sk]<y[sk]?-1:0)*sd);
+$("tb").innerHTML=a.map(d=>`<tr class="row${d.st=="w"?" soon":""}" onclick="open1('${d.id}')"><td>${d.id}</td><td>${d.sale}</td><td>${d.xe}</td><td>${d.bs}</td><td class="n">${vnd(d.gt)}</td><td class="n">${vnd(d.tong)}</td><td>${dt(d.e)}</td><td>${tag(d.st)}</td><td>${d.kh}</td></tr>`).join("");
+$("cnt").textContent=a.length+" hợp đồng · Tổng phí "+vnd(sum(a,"tong"))+" VNĐ"}
+function open1(id){const d=D.find(x=>x.id==id);const r=(k,v)=>`<div class="row2"><span>${k}</span><b style="text-align:right">${v}</b></div>`;
+$("dr").innerHTML=`<button class="x" onclick="$('dr').classList.remove('o')" aria-label="Đóng">×</button><span class="lbl">${d.id} · ${d.sale}</span><h3>${d.xe}</h3>${tag(d.st)}<div style="margin-top:20px">${r("Chủ xe / Khách hàng",d.kh)}${r("Biển số",d.bs)}${r("Năm SX",d.nam)}${r("Giá trị xe",vnd(d.gt)+" đ")}${r("Phí vật chất xe",vnd(d.vcx)+" đ")}${r("Phí TNDS",vnd(d.td)+" đ")}${r("Tổng phí BH",vnd(d.tong)+" đ")}${r("Hiệu lực từ",dt(d.s))}${r("Hiệu lực đến",dt(d.e))}${r("Số khung",d.sk||"—")}${r("Số máy",d.sm||"—")}${r("Điều khoản BS",d.bsx||"—")}${r("Địa chỉ",d.dc||"—")}${r("Ghi chú / Ngân hàng",d.gc||"—")}</div>`;$("dr").classList.add("o")}
+function go(n){$("fs").value=n;show("contracts")}
+function route(){show(location.hash.slice(1))}
+function show(h){const v=["overview","sales","contracts"].includes(h)?h:"overview";
+document.querySelectorAll(".v").forEach(e=>e.classList.toggle("on",e.id==v));document.querySelectorAll("nav a").forEach(a=>a.classList.toggle("on",a.dataset.v==v));$("dr").classList.remove("o");table()}
+function warn(){const a=D.filter(d=>d.st=="w").sort((x,y)=>x.days-y.days),x=D.filter(d=>d.st=="h").length;
+$("wn").innerHTML=a.length?`<div class="warn"><b class="sx">⚠ ${a.length} xe sắp hết hạn trong 30 ngày tới</b>${a.map(d=>`<div class="row2" style="cursor:pointer" onclick="open1('${d.id}')"><span>${d.id} · ${d.xe} · ${d.bs} · ${d.kh}</span><b>${d.days==0?"Hết hạn hôm nay":"Còn "+d.days+" ngày"} (${dt(d.e)})</b></div>`).join("")}</div>`:`<div class="warn ok"><b>Không có xe nào sắp hết hạn trong 30 ngày tới</b><div class="lbl" style="margin-top:6px">Cập nhật ${dt(NOW)} · ${x} hợp đồng đã quá hạn</div></div>`}
+let tm="auto";try{tm=localStorage.getItem("tm")||"auto"}catch(e){}
+function setTm(){const r=document.documentElement;tm=="auto"?r.removeAttribute("data-theme"):r.setAttribute("data-theme",tm);$("tg").textContent={auto:"◐ Tự động",light:"☀ Sáng",dark:"☾ Tối"}[tm]}
+$("tg").onclick=()=>{tm={auto:"light",light:"dark",dark:"auto"}[tm];try{localStorage.setItem("tm",tm)}catch(e){}setTm()};setTm();
+function build(rows){D=rows.map(prep);fillSel();overview();warn();sales();table();$("ld").textContent="Cập nhật "+new Date().toLocaleString("vi-VN")}
+function load(){$("ld").textContent="Đang tải dữ liệu từ Google Sheet…";google.script.run.withSuccessHandler(build).withFailureHandler(e=>{$("ld").textContent="Lỗi tải dữ liệu: "+(e.message||e)}).getData()}
+document.querySelectorAll("nav a").forEach(a=>a.onclick=e=>{e.preventDefault();show(a.dataset.v)});
+addEventListener("hashchange",route);route();load();
+</script>
+</body>
+</html>
