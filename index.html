@@ -879,7 +879,7 @@ async function loadData(showToastFlag, silent){
     mergeCatalog(remoteSales, D);
     renderAll();
     const nowStr = new Date().toLocaleTimeString("vi-VN",{hour:"2-digit",minute:"2-digit"});
-    $("ftStatus").textContent = `Nguồn dữ liệu: ${loadSource} (${D.length} hợp đồng · ${SALES_CATALOG.length} sale) · Cập nhật lúc ${nowStr}`;
+    $("ftStatus").textContent = `Bản quyền thuộc về LinhDT | BĐTT Phú Thọ | Nguồn dữ liệu: ${loadSource} (${D.length} hợp đồng · ${SALES_CATALOG.length} sale) · Cập nhật lúc ${nowStr}`;
   } else if (!D.length) {
     mergeCatalog(remoteSales, []);
     $("wn").innerHTML = `<div class="warn"><b class="sx">Không thể tải dữ liệu từ Google Sheet (gid=1003)</b><div style="margin-top:6px;font-size:13px">${esc(errMsg)}<br>Vui lòng mở quyền chia sẻ Google Sheet ở chế độ <b>Bất kỳ ai có đường liên kết đều có thể xem</b>.</div></div>`;
