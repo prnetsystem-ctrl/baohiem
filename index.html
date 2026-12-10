@@ -69,7 +69,7 @@ td{padding:12px 14px;border-top:1px solid var(--line)}tr.row{cursor:pointer}tr.r
 .tg:hover{border-color:var(--fg)}
 .warn{border:1px solid var(--red);border-left-width:6px;padding:18px 22px;margin:0 0 28px}.warn.ok{border-color:var(--line);border-left-color:var(--green)}.sx{color:var(--red)}tr.soon td{background:rgba(213,0,28,.08)}
 .v{display:none}.v.on{display:block}
-footer{border-top:1px solid var(--line);padding:24px 32px;font-size:12px;color:var(--mut);display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;align-items:center}
+footer{border-top:1px solid var(--line);padding:24px 32px;font-size:12px;color:var(--mut);display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:8px}
 /* Nút gửi Zalo, Xem HĐ, Tái tục, Sửa & Xóa */
 .st-wrap{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
 .zgrp{display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap}
@@ -207,10 +207,10 @@ footer{border-top:1px solid var(--line);padding:24px 32px;font-size:12px;color:v
 <div id="toast" role="status" aria-live="polite"></div>
 
 <footer>
-  <span><b>Bản quyền thuộc về LinhDT | BĐTT Phú Thọ</b><span id="ftStatus"></span></span>
-  <span>
+  <div><b>Bản quyền thuộc về LinhDT - BĐTT Phú Thọ - TP.HCM</b></div>
+  <div>
     <a href="https://docs.google.com/spreadsheets/d/1u8a8dhuGP6Ha1c4sOAuocIqyYw1WUPLSculjBeEORJg/edit?gid=1003#gid=1003" target="_blank" rel="noopener" style="color:inherit">Mở Google Sheet gốc ↗</a>
-  </span>
+  </div>
 </footer>
 
 <script>
@@ -844,7 +844,6 @@ async function loadData(showToastFlag, silent){
   isLoading = true;
   const btn = $("btnReload");
   if (btn && !silent) { btn.disabled = true; btn.textContent = "↻ Đang tải…"; }
-  if (!silent) $("ftStatus").textContent = " · Đang đồng bộ dữ liệu…";
 
   let rows = [];
   let remoteSales = null;
@@ -891,11 +890,9 @@ async function loadData(showToastFlag, silent){
     mergeCatalog(remoteSales, D);
     renderAll();
     const nowStr = new Date().toLocaleTimeString("vi-VN",{hour:"2-digit",minute:"2-digit"});
-    $("ftStatus").textContent = ` · ${D.length} hợp đồng · ${SALES_CATALOG.length} sale · Cập nhật lúc ${nowStr}`;
   } else if (!D.length) {
     mergeCatalog(remoteSales, []);
     $("wn").innerHTML = `<div class="warn"><b class="sx">Không thể tải dữ liệu</b><div style="margin-top:6px;font-size:13px">${esc(errMsg)}<br>Vui lòng kiểm tra quyền chia sẻ bảng tính.</div></div>`;
-    $("ftStatus").textContent = " · Lỗi kết nối dữ liệu.";
   }
 
   if (btn && !silent) { btn.disabled = false; btn.textContent = "↻ Đồng bộ"; }
