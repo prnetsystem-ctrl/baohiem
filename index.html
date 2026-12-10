@@ -88,8 +88,6 @@ td{padding:10px clamp(6px,.75vw,12px);border-top:1px solid var(--line);vertical-
 .pay-btn.unpaid{color:var(--red);border-color:var(--red);font-weight:600}
 .pay-btn.unpaid:hover{background:var(--red);color:#fff}
 .bk-pill{display:inline-block;margin-top:3px;padding:1px 7px;font-size:11px;border:1px solid #b26a00;color:#b26a00;border-radius:2px;line-height:1.35}
-.zbtn.nh{border-color:#b26a00;color:#b26a00}
-.zbtn.nh:hover{background:#b26a00;color:#fff}
 .cf-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--line);border-top:0;margin:-24px 0 24px;background:var(--soft)}
 .cf-item{padding:12px 16px;border-right:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:12px;cursor:pointer;transition:background .15s}
 .cf-item:last-child{border-right:0}
@@ -601,12 +599,8 @@ document.addEventListener("click", (e) => {
 let SALES_CATALOG = [];
 let SALE_PHONES = {};
 
-function buildZaloMessage(d, target){
+function buildZaloMessage(d){
   const bsTxt = (d.bs && d.bs !== "—") ? d.bs : "(chưa cập nhật)";
-  if (target === "bank") {
-    const bankTxt = (d.gc && d.gc !== "—") ? ` (${d.gc})` : "";
-    return `Xin chào, vui lòng bổ sung giấy chứng nhận quyền thụ hưởng ngân hàng${bankTxt} cho xe ${d.xe} biển số ${bsTxt} của khách hàng ${d.kh} (HĐ ${d.id}).`;
-  }
   return `Xin chào, Xe ${d.xe} biển số ${bsTxt} của anh/chị ${d.kh} sắp hết hạn hiệu lực bảo hiểm.`;
 }
 
@@ -657,7 +651,7 @@ async function sendZalo(ev, id, target){
   const d = D.find(x => x.id === id);
   if (!d) return;
 
-  const msg = buildZaloMessage(d, target);
+  const msg = buildZaloMessage(d);
   await copyText(msg);
 
   const saved = getSavedPhones();
@@ -665,10 +659,10 @@ async function sendZalo(ev, id, target){
   let label = "";
   let storeKey = "";
 
-  if (target === "sale" || target === "bank") {
+  if (target === "sale") {
     const k = normSale(d.sale);
     storeKey = "sale:" + k;
-    label = (target === "bank" ? "Sale " + d.sale + " (bổ sung GCN NH)" : "Sale " + d.sale);
+    label = "Sale " + d.sale;
     phone = SALE_PHONES[k] || saved[storeKey] || "";
   } else {
     storeKey = "kh:" + d.id;
@@ -1291,9 +1285,6 @@ function table(){
     const viewBtn = d.link
       ? `<a class="ebtn vbtn" href="${esc(d.link)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Mở file hợp đồng trên Google Drive">Xem hợp đồng</a>`
       : "";
-    const bankZaloBtn = isBank
-      ? `<button type="button" class="zbtn nh" onclick="sendZalo(event,'${safeId}','bank')" title="Nhắc Sale bổ sung giấy chứng nhận quyền thụ hưởng ngân hàng">Zalo NH</button>`
-      : "";
     const phoneSub = d.khPhone
       ? `<div class="kh-phone">${esc(d.khPhone)}</div>`
       : "";
@@ -1312,7 +1303,6 @@ function table(){
       <td>${payBadgeHtml(d)}</td>
       <td>${esc(d.kh)}${phoneSub}${bankSub}</td>
       <td class="n"><span class="zgrp">
-        ${bankZaloBtn}
         ${viewBtn}
         <button type="button" class="ebtn rbtn" onclick="openRenew(event,'${safeId}')" title="Tạo hợp đồng mới tái tục giữ nguyên lịch sử năm cũ">Tái tục</button>
         <button type="button" class="ebtn" onclick="openEdit(event,'${safeId}')" title="Chỉnh sửa thông tin hợp đồng này">Sửa</button>
@@ -1335,9 +1325,6 @@ function open1(id){
   const viewBtn = d.link
     ? `<a class="ebtn vbtn" href="${esc(d.link)}" target="_blank" rel="noopener">📄 Xem hợp đồng</a>`
     : "";
-  const bankZaloBtn = isBank
-    ? `<button type="button" class="zbtn nh" onclick="sendZalo(event,'${safeId}','bank')" title="Nhắc Sale bổ sung giấy chứng nhận quyền thụ hưởng ngân hàng">Zalo NH</button>`
-    : "";
   const fileRow = d.link
     ? `<div class="row2"><span>File hợp đồng</span><a class="up-link" href="${esc(d.link)}" target="_blank" rel="noopener">Xem hợp đồng</a></div>`
     : r("File hợp đồng", "Chưa tải lên");
@@ -1351,7 +1338,6 @@ function open1(id){
     <div class="st-wrap" style="margin-top:6px">
       ${tag(d.st)}
       ${d.st==="w" ? zaloButtonsHtml(d.id) : ""}
-      ${bankZaloBtn}
       ${viewBtn}
       <button type="button" class="ebtn rbtn" onclick="openRenew(event,'${safeId}')">↻ Tái tục</button>
       <button type="button" class="ebtn" onclick="openEdit(event,'${safeId}')">✎ Sửa</button>
