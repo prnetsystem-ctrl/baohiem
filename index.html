@@ -44,6 +44,20 @@ h2{font-size:26px;font-weight:600;margin:48px 0 20px}
 .bar:hover{background:var(--soft)}
 .bar.act{background:rgba(213,0,28,.1);font-weight:600}
 .bar i{display:block;height:8px;background:var(--fg);border-radius:1px}.bar i.r{background:var(--red)}.bar span:last-child{text-align:right;color:var(--mut)}
+.yoy-leg{display:flex;align-items:center;gap:14px;font-size:11px;color:var(--mut);margin:10px 0 6px}
+.yoy-leg span{display:inline-flex;align-items:center;gap:5px}
+.yoy-leg b{display:inline-block;width:10px;height:6px;border-radius:1px}
+.bar.yoy{grid-template-columns:52px 1fr 122px;gap:10px;padding:6px 8px}
+.yoy-bars{display:flex;flex-direction:column;gap:3px}
+.yoy-bars i{height:6px}
+.yoy-bars i.y25{height:5px;background:#9a9ca0;opacity:.75}
+.yoy-vals{text-align:right;line-height:1.25;white-space:nowrap}
+.yoy-vals b{display:block;font-size:12.5px;color:var(--fg);font-weight:600}
+.yoy-vals small{display:block;font-size:10.5px;color:var(--mut)}
+.yoy-vals em{font-style:normal;font-weight:600;margin-left:3px}
+.yoy-vals em.up{color:var(--green)}
+.yoy-vals em.dn{color:var(--red)}
+.yoy-vals em.nw{color:var(--blue)}
 /* Khung liệt kê chi tiết khi click vào biểu đồ */
 .ov-detail{margin-top:24px;border:1px solid var(--line);padding:20px 24px}
 .ov-dhead{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
@@ -111,8 +125,11 @@ footer{border-top:1px solid var(--line);padding:24px 32px;font-size:12px;color:v
 .zgrp{display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap}
 .zbtn{background:none;border:1px solid var(--blue);color:var(--blue);padding:2px 8px;font-size:11px;letter-spacing:.03em;cursor:pointer;border-radius:2px;white-space:nowrap;font-family:inherit;line-height:1.45;transition:background .15s,color .15s;text-decoration:none;display:inline-block}
 .zbtn:hover{background:var(--blue);color:#fff}
-.zbtn.kh{border-color:var(--fg);color:var(--fg)}
-.zbtn.kh:hover{background:var(--fg);color:var(--bg)}
+.zbtn.kh{border-color:#e65100;color:#e65100}
+.zbtn.kh:hover{background:#e65100;color:#fff}
+:root[data-theme=dark] .zbtn.kh{border-color:#ff8a3d;color:#ff8a3d}
+:root[data-theme=dark] .zbtn.kh:hover{background:#e65100;color:#fff}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .zbtn.kh{border-color:#ff8a3d;color:#ff8a3d}:root:not([data-theme=light]) .zbtn.kh:hover{background:#e65100;color:#fff}}
 .ebtn{background:none;border:1px solid var(--line);color:var(--fg);padding:3px 10px;font-size:11px;letter-spacing:.03em;cursor:pointer;border-radius:2px;white-space:nowrap;font-family:inherit;line-height:1.45;transition:border-color .15s,background .15s,color .15s;text-decoration:none;display:inline-block}
 .ebtn:hover{border-color:var(--fg);background:var(--fg);color:var(--bg)}
 .rbtn{border-color:var(--green);color:var(--green)}
@@ -203,7 +220,7 @@ footer{border-top:1px solid var(--line);padding:24px 32px;font-size:12px;color:v
     <div class="cf-strip" id="cfStrip"></div>
     <div class="grid">
       <div class="card"><div class="lbl">Tổng phí BH theo dòng xe</div><div id="c1"></div></div>
-      <div class="card"><div class="lbl">Tổng phí BH theo tháng hiệu lực từ</div><div id="c2"></div></div>
+      <div class="card"><div class="lbl">Tổng phí BH theo tháng hiệu lực từ 2026</div><div id="c2"></div></div>
       <div class="card"><div class="lbl">Hợp đồng theo tình trạng</div><div id="c3"></div></div>
     </div>
     <div id="ovDetail"></div>
@@ -266,7 +283,7 @@ const SHEET_ID = "1nWiMnpN0AVIrdSmn3PHZMzb0Hb_bsLvxsFOuUn3gmS4";
 const SHEET_GID = "2";
 const DRIVE_FOLDER_ID = "1fC4XZG1l3haeaFJec7_B3_h_lt1qtHI8";
 // Dán URL Web App (/exec) mới triển khai từ Google Sheet mới vào đây:
-const DEFAULT_APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyLitGtevvSYzfrNNDSJoTC46QnEpbQ4w7fJ3Wc4BiOZvrTAbt1WUzKVjFd1w3otWiF/exec";
+const DEFAULT_APPS_SCRIPT_URL = "";
 
 const LS_API_KEY = "bhx_apps_script_url_v2";
 const LS_PENDING_KEY = "bhx_pending_rows_v2";
@@ -502,7 +519,7 @@ function parsePayStatus(raw, stCode){
 function hasBank(d){
   const raw = stripAccents(d.gc || "");
   if (!raw) return false;
-  return /(ngan hang|thu huong|dong bh|dong bao hiem|vay|\bnh\b|bidv|vietcombank|\bvcb\b|vietinbank|\bctg\b|agribank|techcombank|\btcb\b|mb\s*bank|\bmb\b|\bacb\b|vpbank|tpbank|sacombank|\bvib\b|hdbank|\bshb\b|\bmsb\b|\bocb\b|seabank|eximbank|shinhan|woori|\buob\b|hsbc|standard chartered|public bank|hong leong|lien viet|lpbank|nam a|bac a|abbank|baoviet bank|kienlong|ncb|pgbank|pvcombank|vietcapital|ban viet)/i.test(raw);
+  return /(ngan hang|thu huong|vay|\bnh\b|bidv|vietcombank|\bvcb\b|vietinbank|\bctg\b|agribank|techcombank|\btcb\b|mb\s*bank|\bmb\b|\bacb\b|vpbank|tpbank|sacombank|\bvib\b|hdbank|\bshb\b|\bmsb\b|\bocb\b|seabank|eximbank|shinhan|woori|\buob\b|hsbc|standard chartered|public bank|hong leong|lien viet|lpbank|nam a|bac a|abbank|baoviet bank|kienlong|ncb|pgbank|pvcombank|vietcapital|ban viet)/i.test(raw);
 }
 function payBadgeHtml(d){
   const safeId = esc(d.id).replace(/'/g, "\\'");
@@ -998,6 +1015,59 @@ function group(arr, f, v){
   return Object.entries(o);
 }
 
+function bars2026YoY(el, allRecords){
+  const byMonth = {};
+  (allRecords || []).forEach(d => {
+    const k = monthKey(d);
+    byMonth[k] = (byMonth[k] || 0) + (Number(d.tong) || 0);
+  });
+  const keys26 = Object.keys(byMonth).filter(k => k.startsWith("2026-")).sort((a,b) => a.localeCompare(b));
+  if (!keys26.length) {
+    $(el).innerHTML = `<div class="lbl" style="margin-top:12px">Chưa có dữ liệu hiệu lực từ năm 2026</div>`;
+    return;
+  }
+  const rows = keys26.map(k26 => {
+    const mm = k26.slice(5);
+    const k25 = "2025-" + mm;
+    const v26 = byMonth[k26] || 0;
+    const v25 = byMonth[k25] || 0;
+    let pctTxt = "—", pctCls = "";
+    if (v25 > 0) {
+      const pct = ((v26 - v25) / v25) * 100;
+      pctTxt = (pct >= 0 ? "+" : "") + pct.toLocaleString("vi-VN", { maximumFractionDigits: 1 }) + "%";
+      pctCls = pct >= 0 ? "up" : "dn";
+    } else if (v26 > 0) {
+      pctTxt = "Mới";
+      pctCls = "nw";
+    }
+    return { k26, lbl: monthLabel(k26), v26, v25, pctTxt, pctCls };
+  });
+
+  const maxVal = Math.max(...rows.map(r => Math.max(r.v26, r.v25))) || 1;
+  const leg = `<div class="yoy-leg">
+    <span><b style="background:var(--red)"></b>2026</span>
+    <span><b style="background:#9a9ca0"></b>Cùng kỳ 2025</span>
+  </div>`;
+
+  $(el).innerHTML = leg + rows.map(r => {
+    const isAct = ovPick && ovPick.chart === el && ovPick.key === r.k26;
+    const safeKey = esc(r.k26).replace(/'/g, "\\'");
+    const safeLbl = esc(r.lbl).replace(/'/g, "\\'");
+    const tip = `Tháng ${r.lbl}: ${vnd(r.v26)} VNĐ | Cùng kỳ 2025: ${vnd(r.v25)} VNĐ (${r.pctTxt}) — Nhấn để xem chi tiết`;
+    return `<div class="bar yoy${isAct ? " act" : ""}" onclick="pickChart('${el}','${safeKey}','${safeLbl}')" title="${esc(tip)}">
+      <span>${esc(r.lbl)}</span>
+      <div class="yoy-bars">
+        <i class="r" style="width:${(r.v26 / maxVal * 100).toFixed(1)}%"></i>
+        <i class="y25" style="width:${(r.v25 / maxVal * 100).toFixed(1)}%"></i>
+      </div>
+      <div class="yoy-vals">
+        <b>${tr(r.v26)}</b>
+        <small>25: ${tr(r.v25)}<em class="${r.pctCls}">${r.pctTxt}</em></small>
+      </div>
+    </div>`;
+  }).join("");
+}
+
 function pickChart(chart, key, label){
   if (ovPick && ovPick.chart === chart && ovPick.key === key) {
     ovPick = null;
@@ -1108,8 +1178,14 @@ function renderOvDetail(F){
     titlePrefix = "Dòng xe: " + ovPick.label;
     list = F.filter(d => line(d.xe) === ovPick.key);
   } else if (ovPick.chart === "c2") {
-    titlePrefix = "Tháng hiệu lực từ: " + ovPick.label;
-    list = F.filter(d => monthKey(d) === ovPick.key);
+    list = D.filter(d => monthKey(d) === ovPick.key);
+    const k25 = "2025-" + ovPick.key.slice(5);
+    const v26 = sum(list, "tong");
+    const v25 = sum(D.filter(d => monthKey(d) === k25), "tong");
+    const yoyNote = v25 > 0
+      ? ` · Cùng kỳ ${ovPick.key.slice(5)}/25: ${vnd(v25)} VNĐ (${v26 >= v25 ? "+" : ""}${(((v26 - v25) / v25) * 100).toLocaleString("vi-VN", { maximumFractionDigits: 1 })}%)`
+      : ` · Cùng kỳ ${ovPick.key.slice(5)}/25: 0 VNĐ`;
+    titlePrefix = "Tháng hiệu lực từ: " + ovPick.label + yoyNote;
   } else if (ovPick.chart === "c3") {
     titlePrefix = "Tình trạng: " + ovPick.label;
     list = F.filter(d => d.st === ovPick.key);
@@ -1164,9 +1240,8 @@ function overview(){
   const F = getFilteredData();
   const c = F.filter(d => d.st === "c").length;
   const w = F.filter(d => d.st === "w").length;
-  const activeF = F.filter(d => d.st !== "r" && d.st !== "b");
-  const paidArr = activeF.filter(d => d.pay === "paid");
-  const unpaidArr = activeF.filter(d => d.pay === "unpaid");
+  const paidArr = F.filter(d => d.pay === "paid");
+  const unpaidArr = F.filter(d => d.pay === "unpaid" && d.st !== "r" && d.st !== "b");
   const bankArr = F.filter(d => hasBank(d));
 
   $("kpis").innerHTML = [
@@ -1196,8 +1271,7 @@ function overview(){
 
   bars("c1", group(F, d => line(d.xe), d => d.tong).sort((a,b) => b[1]-a[1]).map(r => [r[0], r[1], r[0]]), tr, 1);
 
-  const mo = group(F, d => monthKey(d), d => d.tong).sort((a,b) => a[0].localeCompare(b[0]));
-  bars("c2", mo.map(r => [monthLabel(r[0]), r[1], r[0]]), tr);
+  bars2026YoY("c2", D);
 
   const stRows = group(F, d => d.st, () => 1).sort((a,b) => b[1]-a[1]).map(r => [ST[r[0]] || r[0], r[1], r[0]]);
   bars("c3", stRows, v => v+" HĐ", 1);
