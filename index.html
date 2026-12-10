@@ -58,6 +58,20 @@ td{padding:12px 14px;border-top:1px solid var(--line)}tr.row{cursor:pointer}tr.r
 .n{text-align:right;white-space:nowrap}
 .tag{display:inline-block;padding:2px 10px;border:1px solid;font-size:11px;letter-spacing:.04em;white-space:nowrap}
 .c{color:var(--green)}.h{color:var(--mut)}.r{color:var(--red)}.b{color:#b26a00}.w{color:var(--red)}
+.pay-btn{display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border:1px solid;font-size:11px;letter-spacing:.03em;white-space:nowrap;background:none;cursor:pointer;border-radius:2px;font-family:inherit;line-height:1.45;transition:background .15s,color .15s}
+.pay-btn.paid{color:var(--green);border-color:var(--green)}
+.pay-btn.paid:hover{background:var(--green);color:#fff}
+.pay-btn.unpaid{color:var(--red);border-color:var(--red);font-weight:600}
+.pay-btn.unpaid:hover{background:var(--red);color:#fff}
+.bk-pill{display:inline-block;margin-top:3px;padding:1px 7px;font-size:11px;border:1px solid #b26a00;color:#b26a00;border-radius:2px;line-height:1.35}
+.zbtn.nh{border-color:#b26a00;color:#b26a00}
+.zbtn.nh:hover{background:#b26a00;color:#fff}
+.cf-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--line);border-top:0;margin:-24px 0 24px;background:var(--soft)}
+.cf-item{padding:12px 16px;border-right:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:12px;cursor:pointer;transition:background .15s}
+.cf-item:last-child{border-right:0}
+.cf-item:hover{background:var(--bg)}
+.cf-item span{color:var(--mut);text-transform:uppercase;letter-spacing:.08em;font-size:11px}
+.cf-item b{font-size:14px;white-space:nowrap}
 .sales{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:24px}
 .sales .card{cursor:pointer}.sales .card:hover{border-color:var(--fg)}
 .sales h3{margin:6px 0 16px;font-size:22px;font-weight:600}
@@ -135,7 +149,7 @@ footer{border-top:1px solid var(--line);padding:24px 32px;font-size:12px;color:v
 .dp-foot button{background:none;border:0;color:var(--mut);font-size:12px;cursor:pointer;padding:2px 4px}
 .dp-foot button:hover{color:var(--fg)}
 @media(max-width:960px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.kpi{border-bottom:1px solid var(--line)}.kpi:nth-child(3n){border-right:0}.kpi:nth-last-child(-n+3){border-bottom:0}}
-@media(max-width:640px){header,.hero,.wrap{padding-left:16px;padding-right:16px}header{gap:14px}.bar{grid-template-columns:70px 1fr 70px}.fg{grid-template-columns:1fr}.row2{flex-wrap:wrap}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi:nth-child(3n){border-right:1px solid var(--line)}.kpi:nth-child(2n){border-right:0}.kpi:nth-last-child(-n+3){border-bottom:1px solid var(--line)}.kpi:nth-last-child(-n+2){border-bottom:0}.ov-detail{padding:16px}}
+@media(max-width:640px){header,.hero,.wrap{padding-left:16px;padding-right:16px}header{gap:14px}.bar{grid-template-columns:70px 1fr 70px}.fg{grid-template-columns:1fr}.row2{flex-wrap:wrap}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi:nth-child(3n){border-right:1px solid var(--line)}.kpi:nth-child(2n){border-right:0}.kpi:nth-last-child(-n+3){border-bottom:1px solid var(--line)}.kpi:nth-last-child(-n+2){border-bottom:0}.ov-detail{padding:16px}.cf-strip{grid-template-columns:1fr}.cf-item{border-right:0;border-bottom:1px solid var(--line)}.cf-item:last-child{border-bottom:0}}
 </style>
 </head>
 <body>
@@ -164,6 +178,7 @@ footer{border-top:1px solid var(--line);padding:24px 32px;font-size:12px;color:v
 
   <div class="v" id="overview">
     <div class="kpis" id="kpis"></div>
+    <div class="cf-strip" id="cfStrip"></div>
     <div class="grid">
       <div class="card"><div class="lbl">Tổng phí BH theo dòng xe</div><div id="c1"></div></div>
       <div class="card"><div class="lbl">Tổng phí BH theo tháng hiệu lực từ</div><div id="c2"></div></div>
@@ -187,9 +202,19 @@ footer{border-top:1px solid var(--line);padding:24px 32px;font-size:12px;color:v
   <div class="v" id="contracts">
     <h2 style="margin-top:0">Dữ liệu Hợp đồng</h2>
     <div class="tools">
-      <input id="q" placeholder="Tìm mã HĐ, biển số (vd: 51L59400), khách hàng, hiệu xe…">
+      <input id="q" placeholder="Tìm mã HĐ, biển số (vd: 51L59400), khách hàng, ngân hàng, hiệu xe…">
       <select id="fs"></select>
       <select id="ft"></select>
+      <select id="fp" title="Lọc theo trạng thái thanh toán">
+        <option value="">Tất cả thanh toán</option>
+        <option value="paid">Đã thu phí</option>
+        <option value="unpaid">Chưa thu phí</option>
+      </select>
+      <select id="fb" title="Lọc xe vay ngân hàng / thụ hưởng NH">
+        <option value="">Tất cả xe (NH)</option>
+        <option value="bank">Xe có ngân hàng</option>
+        <option value="nobank">Không vay ngân hàng</option>
+      </select>
       <button class="tg" id="btnReload" onclick="loadData(true)" title="Tải lại dữ liệu từ Google Sheet">↻ Đồng bộ</button>
     </div>
     <div class="tw">
@@ -444,6 +469,24 @@ function monthLabel(k){
 }
 
 const tag = s => `<span class="tag ${s}">${ST[s] || s}</span>`;
+const PAY_LBL = { paid: "Đã thu phí", unpaid: "Chưa thu phí" };
+function parsePayStatus(raw, stCode){
+  const s = stripAccents(raw || "").trim();
+  if (s.includes("chua")) return "unpaid";
+  if (s.includes("da")) return "paid";
+  return "paid";
+}
+function hasBank(d){
+  const raw = stripAccents(d.gc || "");
+  if (!raw) return false;
+  return /(ngan hang|thu huong|dong bh|dong bao hiem|vay|\bnh\b|bidv|vietcombank|\bvcb\b|vietinbank|\bctg\b|agribank|techcombank|\btcb\b|mb\s*bank|\bmb\b|\bacb\b|vpbank|tpbank|sacombank|\bvib\b|hdbank|\bshb\b|\bmsb\b|\bocb\b|seabank|eximbank|shinhan|woori|\buob\b|hsbc|standard chartered|public bank|hong leong|lien viet|lpbank|nam a|bac a|abbank|baoviet bank|kienlong|ncb|pgbank|pvcombank|vietcapital|ban viet)/i.test(raw);
+}
+function payBadgeHtml(d){
+  const safeId = esc(d.id).replace(/'/g, "\\'");
+  const cls = d.pay === "unpaid" ? "unpaid" : "paid";
+  const lbl = PAY_LBL[d.pay] || "Đã thu phí";
+  return `<button type="button" class="pay-btn ${cls}" onclick="togglePayment(event,'${safeId}')" title="Nhấn để đổi nhanh trạng thái Đã thu phí / Chưa thu phí">${lbl}</button>`;
+}
 
 // ================= BỘ CHỌN NGÀY VIỆT HOÁ (NGÀY/THÁNG/NĂM) =================
 let dpTarget = null, dpViewY = NOW.getFullYear(), dpViewM = NOW.getMonth();
@@ -534,8 +577,12 @@ document.addEventListener("click", (e) => {
 let SALES_CATALOG = [];
 let SALE_PHONES = {};
 
-function buildZaloMessage(d){
+function buildZaloMessage(d, target){
   const bsTxt = (d.bs && d.bs !== "—") ? d.bs : "(chưa cập nhật)";
+  if (target === "bank") {
+    const bankTxt = (d.gc && d.gc !== "—") ? ` (${d.gc})` : "";
+    return `Xin chào, vui lòng bổ sung giấy chứng nhận quyền thụ hưởng ngân hàng${bankTxt} cho xe ${d.xe} biển số ${bsTxt} của khách hàng ${d.kh} (HĐ ${d.id}).`;
+  }
   return `Xin chào, Xe ${d.xe} biển số ${bsTxt} của anh/chị ${d.kh} sắp hết hạn hiệu lực bảo hiểm.`;
 }
 
@@ -586,7 +633,7 @@ async function sendZalo(ev, id, target){
   const d = D.find(x => x.id === id);
   if (!d) return;
 
-  const msg = buildZaloMessage(d);
+  const msg = buildZaloMessage(d, target);
   await copyText(msg);
 
   const saved = getSavedPhones();
@@ -594,10 +641,10 @@ async function sendZalo(ev, id, target){
   let label = "";
   let storeKey = "";
 
-  if (target === "sale") {
+  if (target === "sale" || target === "bank") {
     const k = normSale(d.sale);
     storeKey = "sale:" + k;
-    label = "Sale " + d.sale;
+    label = (target === "bank" ? "Sale " + d.sale + " (bổ sung GCN NH)" : "Sale " + d.sale);
     phone = SALE_PHONES[k] || saved[storeKey] || "";
   } else {
     storeKey = "kh:" + d.id;
@@ -679,6 +726,7 @@ function rowToRecord(cells, idx){
   const st = mapStatus(stOrig, stEff, e);
   const days = (e instanceof Date && !isNaN(e)) ? Math.ceil((e - NOW) / 864e5) : 9999;
   const link = str(21);
+  const pay = parsePayStatus(str(22), st);
 
   return {
     id: id || ("HD" + String(idx + 1).padStart(3, "0")),
@@ -699,6 +747,7 @@ function rowToRecord(cells, idx){
     dc: str(19) || "—",
     gc: str(20) || "—",
     link: isHttpUrl(link) ? link : "",
+    pay,
     days
   };
 }
@@ -943,6 +992,87 @@ function clearOvPick(){
   overview();
 }
 
+function recordToRow23(d){
+  return [
+    d.id,
+    normSale(d.sale),
+    d.stOrig || "Hiệu lực",
+    d.xe === "—" ? "" : d.xe,
+    d.bs === "—" ? "" : d.bs,
+    d.sk === "—" ? "" : d.sk,
+    d.sm === "—" ? "" : d.sm,
+    d.nam === "—" ? "" : (isNaN(Number(d.nam)) ? d.nam : Number(d.nam)),
+    d.cho === "—" ? "" : (isNaN(Number(d.cho)) ? d.cho : Number(d.cho)),
+    Number(d.gt) || 0,
+    Number(d.rate) || 0,
+    Number(d.vcx) || 0,
+    Number(d.td) || 0,
+    Number(d.tong) || 0,
+    d.dk === "—" ? "" : d.dk,
+    d.s ? fmtVN(d.s) : "",
+    d.e ? fmtVN(d.e) : "",
+    d.stEff || ST[d.st] || "Còn hiệu lực",
+    d.kh === "—" ? "" : d.kh,
+    d.dc === "—" ? "" : d.dc,
+    d.gc === "—" ? "" : d.gc,
+    d.link || "",
+    PAY_LBL[d.pay] || "Đã thu phí"
+  ];
+}
+
+async function togglePayment(ev, id){
+  if (ev) { ev.stopPropagation(); ev.preventDefault(); }
+  const d = D.find(x => x.id === id);
+  if (!d) return;
+  const prevPay = d.pay;
+  const nextPay = d.pay === "unpaid" ? "paid" : "unpaid";
+  d.pay = nextPay;
+  const row23 = recordToRow23(d);
+
+  addRecentRow(row23, d.id);
+  overview();
+  table();
+  if ($("dr").classList.contains("o") && $("dr").dataset.openId === d.id) {
+    open1(d.id);
+  }
+  showToast(`Đã chuyển <b>${esc(d.id)}</b> sang <b>${PAY_LBL[nextPay]}</b>…`, 2800);
+
+  const apiUrl = getApiUrl();
+  if (!apiUrl) {
+    const pending = getPending().filter(r => r[0] !== d.id);
+    pending.push(row23);
+    setPending(pending);
+    return;
+  }
+
+  try {
+    await postToAppsScript(apiUrl, {
+      action: "updatePayment",
+      gid: Number(SHEET_GID),
+      id: d.id,
+      payStatus: PAY_LBL[nextPay],
+      row: row23
+    });
+    showToast(`Đã đồng bộ <b>${esc(d.id)}</b>: <b>${PAY_LBL[nextPay]}</b> lên Google Sheet.`, 2800);
+  } catch(err) {
+    d.pay = prevPay;
+    overview();
+    table();
+    if ($("dr").classList.contains("o") && $("dr").dataset.openId === d.id) {
+      open1(d.id);
+    }
+    showToast(`Lỗi cập nhật thanh toán: ${esc(err.message)}`, 4500);
+  }
+}
+
+function goFilter(opts){
+  if (opts.pay !== undefined && $("fp")) $("fp").value = opts.pay;
+  if (opts.bank !== undefined && $("fb")) $("fb").value = opts.bank;
+  if (opts.sale !== undefined && $("fs")) $("fs").value = opts.sale;
+  if (opts.st !== undefined && $("ft")) $("ft").value = opts.st;
+  location.hash = "contracts";
+}
+
 function renderOvDetail(F){
   const host = $("ovDetail");
   if (!ovPick) { host.innerHTML = ""; return; }
@@ -1009,6 +1139,11 @@ function overview(){
   const F = getFilteredData();
   const c = F.filter(d => d.st === "c").length;
   const w = F.filter(d => d.st === "w").length;
+  const activeF = F.filter(d => d.st !== "r" && d.st !== "b");
+  const paidArr = activeF.filter(d => d.pay === "paid");
+  const unpaidArr = activeF.filter(d => d.pay === "unpaid");
+  const bankArr = F.filter(d => hasBank(d));
+
   $("kpis").innerHTML = [
     ["Tổng hợp đồng", F.length, ""],
     ["Tổng giá trị xe", ty(sum(F,"gt")), ""],
@@ -1017,6 +1152,22 @@ function overview(){
     ["Còn hiệu lực", c, "val-green"],
     ["Sắp hết hạn ≤30 ngày", w, "val-red"]
   ].map(k => `<div class="kpi"><span>${k[0]}</span><b class="${k[2]}">${k[1]}</b></div>`).join("");
+
+  if ($("cfStrip")) {
+    $("cfStrip").innerHTML = `
+      <div class="cf-item" onclick="goFilter({pay:'paid',bank:''})" title="Xem danh sách hợp đồng đã thu phí">
+        <span>Đã thu phí (${paidArr.length} HĐ)</span>
+        <b style="color:var(--green)">${ty(sum(paidArr,"tong"))}</b>
+      </div>
+      <div class="cf-item" onclick="goFilter({pay:'unpaid',bank:''})" title="Xem danh sách công nợ chưa thu phí">
+        <span>Công nợ chưa thu (${unpaidArr.length} HĐ)</span>
+        <b style="color:var(--red)">${unpaidArr.length ? tr(sum(unpaidArr,"tong")) : "0 tr"}</b>
+      </div>
+      <div class="cf-item" onclick="goFilter({pay:'',bank:'bank'})" title="Xem danh sách xe vay ngân hàng / thụ hưởng NH">
+        <span>Xe có ngân hàng (${bankArr.length} HĐ)</span>
+        <b style="color:#b26a00">${ty(sum(bankArr,"tong"))}</b>
+      </div>`;
+  }
 
   bars("c1", group(F, d => line(d.xe), d => d.tong).sort((a,b) => b[1]-a[1]).map(r => [r[0], r[1], r[0]]), tr, 1);
 
@@ -1064,7 +1215,8 @@ const cols = [
   ["tong","Tổng phí BH","n"],
   ["e","Hiệu lực đến"],
   ["st","Tình trạng"],
-  ["kh","Khách hàng"],
+  ["pay","Thanh toán"],
+  ["kh","Khách hàng / Ngân hàng"],
   ["","Thao tác","n"]
 ];
 let sk = "id", sd = 1;
@@ -1085,15 +1237,19 @@ function refreshFilters(){
   if (curS) $("fs").value = curS;
   if (curT) $("ft").value = curT;
 }
-["q","fs","ft"].forEach(i => $(i).oninput = table);
+["q","fs","ft","fp","fb"].forEach(i => { if ($(i)) $(i).oninput = table; });
 $("fy").onchange = () => { updateHeroSub(); overview(); sales(); table(); };
 
 function table(){
   const F = getFilteredData();
   const q = $("q").value.trim(), s = $("fs").value, t = $("ft").value;
+  const p = $("fp") ? $("fp").value : "";
+  const b = $("fb") ? $("fb").value : "";
   const a = F.filter(d =>
     (!s || normSale(d.sale) === normSale(s)) &&
     (!t || d.st === t) &&
+    (!p || d.pay === p) &&
+    (!b || (b === "bank" ? hasBank(d) : !hasBank(d))) &&
     matchRecord(d, q)
   ).sort((x,y) => {
     const vx = x[sk] ?? "", vy = y[sk] ?? "";
@@ -1101,8 +1257,15 @@ function table(){
   });
   $("tb").innerHTML = a.map(d => {
     const safeId = esc(d.id).replace(/'/g,"\\'");
+    const isBank = hasBank(d);
     const viewBtn = d.link
       ? `<a class="ebtn vbtn" href="${esc(d.link)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Mở file hợp đồng trên Google Drive">Xem hợp đồng</a>`
+      : "";
+    const bankZaloBtn = isBank
+      ? `<button type="button" class="zbtn nh" onclick="sendZalo(event,'${safeId}','bank')" title="Nhắc Sale bổ sung giấy chứng nhận quyền thụ hưởng ngân hàng">Zalo NH</button>`
+      : "";
+    const bankSub = isBank
+      ? `<div><span class="bk-pill">🏦 ${esc(d.gc)}</span></div>`
       : "";
     return `<tr class="row${d.st==="w"?" soon":""}" onclick="open1('${safeId}')">
       <td>${esc(d.id)}</td>
@@ -1113,8 +1276,10 @@ function table(){
       <td class="n">${vnd(d.tong)}</td>
       <td>${dt(d.e)}</td>
       <td><span class="st-wrap">${tag(d.st)}${d.st==="w" ? zaloButtonsHtml(d.id) : ""}</span></td>
-      <td>${esc(d.kh)}</td>
+      <td>${payBadgeHtml(d)}</td>
+      <td>${esc(d.kh)}${bankSub}</td>
       <td class="n"><span class="zgrp">
+        ${bankZaloBtn}
         ${viewBtn}
         <button type="button" class="ebtn rbtn" onclick="openRenew(event,'${safeId}')" title="Tạo hợp đồng mới tái tục giữ nguyên lịch sử năm cũ">Tái tục</button>
         <button type="button" class="ebtn" onclick="openEdit(event,'${safeId}')" title="Chỉnh sửa thông tin hợp đồng này">Sửa</button>
@@ -1122,32 +1287,45 @@ function table(){
     </tr>`;
   }).join("");
   const yLbl = $("fy").value ? ` (Năm ${$("fy").value})` : "";
-  $("cnt").textContent = a.length + " hợp đồng" + yLbl + " · Tổng phí " + vnd(sum(a,"tong")) + " VNĐ";
+  const paidSum = sum(a.filter(d => d.pay === "paid"), "tong");
+  const unpaidSum = sum(a.filter(d => d.pay === "unpaid" && d.st !== "r" && d.st !== "b"), "tong");
+  $("cnt").textContent = `${a.length} hợp đồng${yLbl} · Tổng phí ${vnd(sum(a,"tong"))} VNĐ · Đã thu ${vnd(paidSum)} VNĐ · Chưa thu ${vnd(unpaidSum)} VNĐ`;
 }
 
 function open1(id){
   const d = D.find(x => x.id === id);
   if (!d) return;
   const safeId = esc(d.id).replace(/'/g,"\\'");
+  const isBank = hasBank(d);
   const r = (k,v) => `<div class="row2"><span>${k}</span><b style="text-align:right">${esc(v)}</b></div>`;
   const rateStr = d.rate ? ((d.rate * 100).toLocaleString("vi-VN",{maximumFractionDigits:2}) + "%") : "—";
   const viewBtn = d.link
     ? `<a class="ebtn vbtn" href="${esc(d.link)}" target="_blank" rel="noopener">📄 Xem hợp đồng</a>`
     : "";
+  const bankZaloBtn = isBank
+    ? `<button type="button" class="zbtn nh" onclick="sendZalo(event,'${safeId}','bank')" title="Nhắc Sale bổ sung giấy chứng nhận quyền thụ hưởng ngân hàng">Zalo NH</button>`
+    : "";
   const fileRow = d.link
     ? `<div class="row2"><span>File hợp đồng</span><a class="up-link" href="${esc(d.link)}" target="_blank" rel="noopener">Xem hợp đồng</a></div>`
     : r("File hợp đồng", "Chưa tải lên");
+  const payRow = `<div class="row2"><span>Trạng thái thanh toán</span><span>${payBadgeHtml(d)}</span></div>`;
+  const bankRow = `<div class="row2"><span>Phân loại ngân hàng</span><b style="text-align:right;color:${isBank ? "#b26a00" : "var(--mut)"}">${isBank ? "🏦 Xe có ngân hàng" : "Không vay ngân hàng"}</b></div>`;
+
+  $("dr").dataset.openId = d.id;
   $("dr").innerHTML = `<button class="x" onclick="$('dr').classList.remove('o')" aria-label="Đóng">×</button>
     <span class="lbl">${esc(d.id)} · ${esc(d.sale)}</span>
     <h3>${esc(d.xe)}</h3>
     <div class="st-wrap" style="margin-top:6px">
       ${tag(d.st)}
       ${d.st==="w" ? zaloButtonsHtml(d.id) : ""}
+      ${bankZaloBtn}
       ${viewBtn}
       <button type="button" class="ebtn rbtn" onclick="openRenew(event,'${safeId}')">↻ Tái tục</button>
       <button type="button" class="ebtn" onclick="openEdit(event,'${safeId}')">✎ Sửa</button>
     </div>
     <div style="margin-top:20px">
+      ${payRow}
+      ${bankRow}
       ${r("Chủ xe / Khách hàng", d.kh)}
       ${r("Biển số", d.bs)}
       ${r("Số khung", d.sk)}
@@ -1448,7 +1626,8 @@ function openContractForm(rec, mode){
       s: newStart,
       e: newEnd,
       gc: mergedNote,
-      link: ""
+      link: "",
+      pay: "unpaid"
     };
   } else {
     d = {
@@ -1472,7 +1651,8 @@ function openContractForm(rec, mode){
       kh: "",
       dc: "",
       gc: "",
-      link: ""
+      link: "",
+      pay: "unpaid"
     };
   }
 
@@ -1530,8 +1710,13 @@ function openContractForm(rec, mode){
         </div>
       </div>
       <div class="full"><label>Chủ xe / Khách hàng *</label><input name="kh" required value="${esc(cleanDash(d.kh))}" placeholder="Họ tên hoặc Tên công ty"></div>
+      <div><label>Trạng thái thanh toán *</label><select name="payStatus">
+        <option value="unpaid"${d.pay==="unpaid"?" selected":""}>Chưa thu phí</option>
+        <option value="paid"${d.pay!=="unpaid"?" selected":""}>Đã thu phí</option>
+      </select></div>
+      <div><label>Ngân hàng thụ hưởng (nếu vay NH)</label><input id="iBankQuick" placeholder="VD: BIDV, VCB, TCB… (tự nối vào ghi chú)"></div>
       <div class="full"><label>Địa chỉ HĐ</label><input name="dc" value="${esc(cleanDash(d.dc))}" placeholder="Địa chỉ trên hợp đồng"></div>
-      <div class="full"><label>Ghi chú / Ngân hàng</label><textarea name="gc" placeholder="VD: Có ngân hàng, SĐT khách hàng, HĐ 2 năm...">${esc(cleanDash(d.gc))}</textarea></div>
+      <div class="full"><label>Ghi chú / Ngân hàng</label><textarea name="gc" id="iGc" placeholder="VD: Có ngân hàng BIDV, Đồng BH MIC, SĐT khách hàng...">${esc(cleanDash(d.gc))}</textarea></div>
       <div class="full">
         <label>Tải hợp đồng lên Google Drive</label>
         <div class="up-box">
@@ -1555,6 +1740,18 @@ function openContractForm(rec, mode){
     const p = SALE_PHONES[k] || getSavedPhones()["sale:"+k] || "";
     if (p) $("iSalePhone").value = p;
   };
+  if ($("iBankQuick")) {
+    $("iBankQuick").onchange = () => {
+      const bVal = $("iBankQuick").value.trim();
+      if (!bVal) return;
+      const cur = $("iGc").value.trim();
+      const tagBank = /ngân hàng|nh/i.test(bVal) ? bVal : ("Có ngân hàng " + bVal);
+      if (!stripAccents(cur).includes(stripAccents(bVal))) {
+        $("iGc").value = cur ? (cur + " · " + tagBank) : tagBank;
+      }
+      $("iBankQuick").value = "";
+    };
+  }
   const calc = () => {
     const gt = Number($("iGt").value)||0, rate = Number($("iRate").value)||0;
     const vcx = Math.round(gt * rate);
@@ -1676,7 +1873,8 @@ async function submitContract(ev){
       contractLink = upRes.fileUrl;
     }
 
-    const row22 = [
+    const payLabel = g("payStatus") === "unpaid" ? "Chưa thu phí" : "Đã thu phí";
+    const row23 = [
       g("id"),
       saleName,
       g("stOrig"),
@@ -1698,11 +1896,12 @@ async function submitContract(ev){
       g("kh").toUpperCase(),
       g("dc"),
       g("gc"),
-      contractLink
+      contractLink,
+      payLabel
     ];
 
     const applyLocal = () => {
-      const rec = arrayToRecord(row22, D.length);
+      const rec = arrayToRecord(row23, D.length);
       if (rec) {
         if (isEdit) {
           const idx = D.findIndex(x => x.id === oldId || x.id === rec.id);
@@ -1717,8 +1916,8 @@ async function submitContract(ev){
     };
 
     if (!apiUrl) {
-      const pending = getPending().filter(r => r[0] !== oldId && r[0] !== row22[0]);
-      pending.push(row22);
+      const pending = getPending().filter(r => r[0] !== oldId && r[0] !== row23[0]);
+      pending.push(row23);
       setPending(pending);
       if (newSaleObj) {
         const ps = getPendingSales();
@@ -1726,26 +1925,26 @@ async function submitContract(ev){
         setPendingSales(ps);
       }
       applyLocal();
-      msg.innerHTML = `<div class="msg ok">${isEdit ? "Đã cập nhật hợp đồng" : "Đã thêm hợp đồng mới"} <b>${esc(row22[0])}</b>.</div>`;
+      msg.innerHTML = `<div class="msg ok">${isEdit ? "Đã cập nhật hợp đồng" : "Đã thêm hợp đồng mới"} <b>${esc(row23[0])}</b>.</div>`;
       setTimeout(() => $("dr").classList.remove("o"), 800);
       return;
     }
 
-    // Bước 2: Ghi dòng hợp đồng (kèm link Drive ở cột V) lên Google Sheet
+    // Bước 2: Ghi dòng hợp đồng (kèm link Drive cột V & Trạng thái thanh toán cột W) lên Google Sheet
     btn.textContent = "Đang đồng bộ Sheet…";
     await postToAppsScript(apiUrl, {
       action: isEdit ? "update" : "append",
       gid: Number(SHEET_GID),
       oldId: isEdit ? oldId : undefined,
-      row: row22,
+      row: row23,
       saleInfo: newSaleObj || (salePhone ? { name: saleName, phone: salePhone } : null)
     });
 
-    addRecentRow(row22, isEdit ? oldId : row22[0]);
+    addRecentRow(row23, isEdit ? oldId : row23[0]);
     if (newSaleObj) addRecentSale(newSaleObj, saleName);
     applyLocal();
 
-    msg.innerHTML = `<div class="msg ok">${isEdit ? "Đã cập nhật hợp đồng" : "Đã thêm hợp đồng mới"} <b>${esc(row22[0])}</b>${contractLink ? ' · <a class="up-link" href="'+esc(contractLink)+'" target="_blank" rel="noopener">Xem file vừa tải ↗</a>' : ""}.</div>`;
+    msg.innerHTML = `<div class="msg ok">${isEdit ? "Đã cập nhật hợp đồng" : "Đã thêm hợp đồng mới"} <b>${esc(row23[0])}</b>${contractLink ? ' · <a class="up-link" href="'+esc(contractLink)+'" target="_blank" rel="noopener">Xem file vừa tải ↗</a>' : ""}.</div>`;
     setTimeout(() => { $("dr").classList.remove("o"); loadData(false, true); }, 900);
   } catch(err) {
     msg.innerHTML = `<div class="msg err">Lỗi đồng bộ: ${esc(err.message)}</div>`;
