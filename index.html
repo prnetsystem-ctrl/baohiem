@@ -95,12 +95,16 @@ td{padding:10px clamp(6px,.75vw,12px);border-top:1px solid var(--line);vertical-
 }
 .n{text-align:right;white-space:nowrap}
 .tag{display:inline-block;padding:2px 10px;border:1px solid;font-size:11px;letter-spacing:.04em;white-space:nowrap}
-.c{color:var(--green)}.h{color:var(--mut)}.r{color:var(--red)}.b{color:#b26a00}.w{color:var(--red)}
+.c{color:var(--green)}.h{color:var(--mut)}.t{color:var(--blue)}.r{color:var(--red)}.b{color:#b26a00}.w{color:var(--red)}
+.days-it{font-style:italic;font-weight:400}
+.fee-stop{color:var(--mut);text-decoration:line-through}
 .pay-btn{display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border:1px solid;font-size:11px;letter-spacing:.03em;white-space:nowrap;background:none;cursor:pointer;border-radius:2px;font-family:inherit;line-height:1.45;transition:background .15s,color .15s}
 .pay-btn.paid{color:var(--green);border-color:var(--green)}
 .pay-btn.paid:hover{background:var(--green);color:#fff}
 .pay-btn.unpaid{color:var(--red);border-color:var(--red);font-weight:600}
 .pay-btn.unpaid:hover{background:var(--red);color:#fff}
+.pay-btn.stop{color:var(--mut);border-color:var(--line);cursor:default}
+.pay-btn.stop:hover{background:none;color:var(--mut)}
 .bk-pill{display:inline-block;margin-top:3px;padding:1px 7px;font-size:11px;border:1px solid #b26a00;color:#b26a00;border-radius:2px;line-height:1.35}
 .cf-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--line);border-top:0;margin:-24px 0 24px;background:var(--soft)}
 .cf-item{padding:12px 16px;border-right:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:12px;cursor:pointer;transition:background .15s}
@@ -248,6 +252,7 @@ footer{border-top:1px solid var(--line);padding:24px 32px;font-size:12px;color:v
         <option value="">Tất cả thanh toán</option>
         <option value="paid">Đã thu phí</option>
         <option value="unpaid">Chưa thu phí</option>
+        <option value="stop">Dừng</option>
       </select>
       <select id="fb" title="Lọc xe vay ngân hàng / thụ hưởng NH">
         <option value="">Tất cả xe (NH)</option>
@@ -291,6 +296,7 @@ const LS_PENDING_SALES_KEY = "bhx_pending_sales_v2";
 const LS_RECENT_ROWS_KEY = "bhx_recent_rows_v2";
 const LS_RECENT_SALES_KEY = "bhx_recent_sales_v2";
 const LS_DELETED_SALES_KEY = "bhx_deleted_sales_v2";
+const LS_DELETED_ROWS_KEY = "bhx_deleted_rows_v2";
 const LS_PHONES_KEY = "bhx_zalo_phones_v1";
 
 function lsGet(k, def){ try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch(e){ return def; } }
@@ -332,6 +338,21 @@ function getRecentRows(){
   const now = Date.now();
   return lsGet(LS_RECENT_ROWS_KEY, []).filter(x => now - x.ts < 600000);
 }
+function markDeletedRow(id){
+  const now = Date.now();
+  const key = String(id || "").trim().toUpperCase();
+  const rec = lsGet(LS_RECENT_ROWS_KEY, []).filter(x => String(x.row[0] || "").trim().toUpperCase() !== key && String(x.oldId || "").trim().toUpperCase() !== key);
+  lsSet(LS_RECENT_ROWS_KEY, rec);
+  const pend = getPending().filter(r => String(r[0] || "").trim().toUpperCase() !== key);
+  setPending(pend);
+  const dels = lsGet(LS_DELETED_ROWS_KEY, []).filter(x => now - x.ts < 600000 && x.key !== key);
+  dels.push({ ts: now, key });
+  lsSet(LS_DELETED_ROWS_KEY, dels);
+}
+function getDeletedRowKeys(){
+  const now = Date.now();
+  return new Set(lsGet(LS_DELETED_ROWS_KEY, []).filter(x => now - x.ts < 600000).map(x => x.key));
+}
 function addRecentSale(saleObj, oldKey){
   const now = Date.now();
   const key = normSale(saleObj.name);
@@ -363,7 +384,7 @@ function getDeletedSaleKeys(){
 }
 
 // ================= TIỆN ÍCH ĐỊNH DẠNG & TÌM KIẾM LINH HOẠT =================
-const ST = {c:"Còn hiệu lực", w:"Sắp hết hạn", h:"Đã hết hạn", r:"Rớt", b:"Bán xe"};
+const ST = {c:"Còn hiệu lực", w:"Sắp hết hạn", h:"Đã hết hạn", t:"Đã tái tục", r:"Rớt", b:"Bán xe"};
 const NOW = new Date(); NOW.setHours(0,0,0,0);
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
@@ -480,6 +501,7 @@ function mapStatus(orig, effStr, endDate){
   const check = (x) => {
     if (x === "R" || x.includes("RỚT") || x.includes("ROT") || x.includes("HỦY") || x.includes("HUY")) return "r";
     if (x.includes("BÁN XE") || x.includes("BAN XE") || x === "B") return "b";
+    if (x === "T" || x.includes("ĐÃ TÁI TỤC") || x.includes("DA TAI TUC")) return "t";
     return null;
   };
   const special = check(a) || check(b);
@@ -509,9 +531,12 @@ function monthLabel(k){
 }
 
 const tag = s => `<span class="tag ${s}">${ST[s] || s}</span>`;
-const PAY_LBL = { paid: "Đã thu phí", unpaid: "Chưa thu phí" };
+const PAY_LBL = { paid: "Đã thu phí", unpaid: "Chưa thu phí", stop: "Dừng" };
+const isRev = d => d && d.st !== "r";
 function parsePayStatus(raw, stCode){
+  if (stCode === "r") return "stop";
   const s = stripAccents(raw || "").trim();
+  if (s.includes("dung")) return "stop";
   if (s.includes("chua")) return "unpaid";
   if (s.includes("da")) return "paid";
   return "paid";
@@ -522,6 +547,9 @@ function hasBank(d){
   return /(ngan hang|thu huong|vay|\bnh\b|bidv|vietcombank|\bvcb\b|vietinbank|\bctg\b|agribank|techcombank|\btcb\b|mb\s*bank|\bmb\b|\bacb\b|vpbank|tpbank|sacombank|\bvib\b|hdbank|\bshb\b|\bmsb\b|\bocb\b|seabank|eximbank|shinhan|woori|\buob\b|hsbc|standard chartered|public bank|hong leong|lien viet|lpbank|nam a|bac a|abbank|baoviet bank|kienlong|ncb|pgbank|pvcombank|vietcapital|ban viet)/i.test(raw);
 }
 function payBadgeHtml(d){
+  if (d.st === "r" || d.pay === "stop") {
+    return `<span class="pay-btn stop" title="Hợp đồng Rớt — Dừng thanh toán & không tính doanh thu">Dừng</span>`;
+  }
   const safeId = esc(d.id).replace(/'/g, "\\'");
   const cls = d.pay === "unpaid" ? "unpaid" : "paid";
   const lbl = PAY_LBL[d.pay] || "Đã thu phí";
@@ -920,7 +948,53 @@ function updateHeroSub(){
   $("heroSub").textContent = (y ? ("Năm " + y) : "Tất cả các năm") + " · PORSCHE & MORE";
 }
 
+function normalizeLifecycle(records){
+  if (!Array.isArray(records)) return;
+  records.forEach(d => {
+    d.st = mapStatus(d.stOrig, d.stEff, d.e);
+    if (d.st === "r") {
+      d.pay = "stop";
+    } else if (d.pay === "stop") {
+      d.pay = "paid";
+    }
+    d._autoRenewed = false;
+  });
+
+  // Tự động phát hiện xe đã hết hạn năm cũ nhưng đã tái tục năm tiếp theo -> Đã tái tục
+  for (let i = 0; i < records.length; i++) {
+    const d = records[i];
+    if (d.st !== "h" && d.st !== "w") continue;
+    const skA = normCompact(d.sk);
+    const bsA = normCompact(d.bs);
+    const hasSk = skA.length >= 6;
+    const hasBs = bsA.length >= 5;
+    if (!hasSk && !hasBs) continue;
+
+    const endA = (d.e instanceof Date && !isNaN(d.e)) ? d.e.getTime() : 0;
+    const startA = (d.s instanceof Date && !isNaN(d.s)) ? d.s.getTime() : 0;
+    const yearA = (d.s instanceof Date && !isNaN(d.s)) ? d.s.getFullYear() : 0;
+
+    const hasNextRenewal = records.some(other => {
+      if (other.id === d.id || other.st === "r" || other.st === "b") return false;
+      const skB = normCompact(other.sk);
+      const bsB = normCompact(other.bs);
+      const sameCar = (hasSk && skB.length >= 6 && skA === skB) || (hasBs && bsB.length >= 5 && bsA === bsB);
+      if (!sameCar) return false;
+      const endB = (other.e instanceof Date && !isNaN(other.e)) ? other.e.getTime() : 0;
+      const startB = (other.s instanceof Date && !isNaN(other.s)) ? other.s.getTime() : 0;
+      const yearB = (other.s instanceof Date && !isNaN(other.s)) ? other.s.getFullYear() : 0;
+      return (yearB > yearA && endB > endA) || (endB > endA + 864e5 * 60 && startB > startA);
+    });
+
+    if (hasNextRenewal) {
+      d.st = "t";
+      d._autoRenewed = true;
+    }
+  }
+}
+
 function renderAll(){
+  normalizeLifecycle(D);
   refreshFilters();
   updateHeroSub();
   overview();
@@ -959,7 +1033,8 @@ async function loadData(showToastFlag, silent){
     errMsg = e.message || String(e);
   }
 
-  const merged = [...rows];
+  const delKeys = getDeletedRowKeys();
+  const merged = rows.filter(r => !delKeys.has(String(r.id || "").trim().toUpperCase()));
   getRecentRows().forEach(item => {
     const rec = arrayToRecord(item.row, merged.length);
     if (!rec) return;
@@ -1017,7 +1092,7 @@ function group(arr, f, v){
 
 function bars2026YoY(el, allRecords){
   const byMonth = {};
-  (allRecords || []).forEach(d => {
+  (allRecords || []).filter(isRev).forEach(d => {
     const k = monthKey(d);
     byMonth[k] = (byMonth[k] || 0) + (Number(d.tong) || 0);
   });
@@ -1180,8 +1255,8 @@ function renderOvDetail(F){
   } else if (ovPick.chart === "c2") {
     list = D.filter(d => monthKey(d) === ovPick.key);
     const k25 = "2025-" + ovPick.key.slice(5);
-    const v26 = sum(list, "tong");
-    const v25 = sum(D.filter(d => monthKey(d) === k25), "tong");
+    const v26 = sum(list.filter(isRev), "tong");
+    const v25 = sum(D.filter(d => isRev(d) && monthKey(d) === k25), "tong");
     const yoyNote = v25 > 0
       ? ` · Cùng kỳ ${ovPick.key.slice(5)}/25: ${vnd(v25)} VNĐ (${v26 >= v25 ? "+" : ""}${(((v26 - v25) / v25) * 100).toLocaleString("vi-VN", { maximumFractionDigits: 1 })}%)`
       : ` · Cùng kỳ ${ovPick.key.slice(5)}/25: 0 VNĐ`;
@@ -1217,7 +1292,7 @@ function renderOvDetail(F){
     <div class="ov-dhead">
       <div>
         <span class="lbl">Chi tiết theo biểu đồ</span>
-        <h3>${esc(titlePrefix)} · ${list.length} hợp đồng (${vnd(sum(list,"tong"))} VNĐ)</h3>
+        <h3>${esc(titlePrefix)} · ${list.length} hợp đồng (${vnd(sum(list.filter(isRev),"tong"))} VNĐ)</h3>
       </div>
       <button type="button" class="tg" onclick="clearOvPick()">✕ Đóng danh sách</button>
     </div>
@@ -1238,17 +1313,18 @@ function renderOvDetail(F){
 
 function overview(){
   const F = getFilteredData();
+  const revF = F.filter(isRev);
   const c = F.filter(d => d.st === "c").length;
   const w = F.filter(d => d.st === "w").length;
-  const paidArr = F.filter(d => d.pay === "paid");
-  const unpaidArr = F.filter(d => d.pay === "unpaid" && d.st !== "r" && d.st !== "b");
+  const paidArr = revF.filter(d => d.pay === "paid");
+  const unpaidArr = revF.filter(d => d.pay === "unpaid");
   const bankArr = F.filter(d => hasBank(d));
 
   $("kpis").innerHTML = [
     ["Tổng hợp đồng", F.length, ""],
-    ["Tổng giá trị xe", ty(sum(F,"gt")), ""],
-    ["Tổng phí BH", ty(sum(F,"tong")), ""],
-    ["Phí TNDS", tr(sum(F,"td")), ""],
+    ["Tổng giá trị xe", ty(sum(revF,"gt")), ""],
+    ["Tổng phí BH", ty(sum(revF,"tong")), ""],
+    ["Phí TNDS", tr(sum(revF,"td")), ""],
     ["Còn hiệu lực", c, "val-green"],
     ["Sắp hết hạn ≤30 ngày", w, "val-red"]
   ].map(k => `<div class="kpi"><span>${k[0]}</span><b class="${k[2]}">${k[1]}</b></div>`).join("");
@@ -1265,11 +1341,11 @@ function overview(){
       </div>
       <div class="cf-item" onclick="goFilter({pay:'',bank:'bank'})" title="Xem danh sách xe vay ngân hàng / thụ hưởng NH">
         <span>Xe có ngân hàng (${bankArr.length} HĐ)</span>
-        <b style="color:#b26a00">${ty(sum(bankArr,"tong"))}</b>
+        <b style="color:#b26a00">${ty(sum(bankArr.filter(isRev),"tong"))}</b>
       </div>`;
   }
 
-  bars("c1", group(F, d => line(d.xe), d => d.tong).sort((a,b) => b[1]-a[1]).map(r => [r[0], r[1], r[0]]), tr, 1);
+  bars("c1", group(revF, d => line(d.xe), d => d.tong).sort((a,b) => b[1]-a[1]).map(r => [r[0], r[1], r[0]]), tr, 1);
 
   bars2026YoY("c2", D);
 
@@ -1288,18 +1364,19 @@ function getSaleList(){
 
 function sales(){
   const F = getFilteredData();
-  const col = {c:"#0a7a3d", w:"#d5001c", h:"#9a9ca0", r:"#d5001c", b:"#b26a00"};
+  const col = {c:"#0a7a3d", w:"#d5001c", h:"#9a9ca0", t:"#0068ff", r:"#d5001c", b:"#b26a00"};
   const list = getSaleList();
   $("sl").innerHTML = list.map(n => {
     const a = F.filter(d => normSale(d.sale) === n);
+    const aRev = a.filter(isRev);
     const meta = SALES_CATALOG.find(s => normSale(s.name) === n);
     const sub = [meta && meta.code, meta && meta.phone, meta && meta.status && meta.status !== "Đang làm việc" ? meta.status : ""].filter(Boolean).join(" · ");
     return `<div class="card" onclick="go('${esc(n).replace(/'/g,"\\'")}')">
       <span class="lbl">Sale phụ trách${sub ? " · "+esc(sub) : ""}</span><h3>${esc(n)}</h3>
       <div class="stack">${Object.keys(ST).map(k => `<i style="width:${a.length ? (a.filter(d=>d.st===k).length/a.length*100) : 0}%;background:${col[k]}"></i>`).join("")}</div>
       <div class="row2"><span>Số hợp đồng</span><b>${a.length}</b></div>
-      <div class="row2"><span>Giá trị xe</span><b>${ty(sum(a,"gt"))}</b></div>
-      <div class="row2"><span>Tổng phí BH</span><b>${ty(sum(a,"tong"))}</b></div>
+      <div class="row2"><span>Giá trị xe</span><b>${ty(sum(aRev,"gt"))}</b></div>
+      <div class="row2"><span>Tổng phí BH</span><b>${ty(sum(aRev,"tong"))}</b></div>
       <div class="row2"><span>Rớt / Bán xe</span><b>${a.filter(d=>d.st==="r").length} / ${a.filter(d=>d.st==="b").length}</b></div>
     </div>`;
   }).join("");
@@ -1372,7 +1449,7 @@ function table(){
       <td>${esc(d.xe)}</td>
       <td>${esc(d.bs)}</td>
       <td class="n">${vnd(d.gt)}</td>
-      <td class="n">${vnd(d.tong)}</td>
+      <td class="n${d.st==="r" ? " fee-stop" : ""}"${d.st==="r" ? ' title="Hợp đồng Rớt — không tính doanh thu"' : ""}>${vnd(d.tong)}</td>
       <td>${dt(d.e)}</td>
       <td><span class="st-wrap">${tag(d.st)}${d.st==="w" ? zaloButtonsHtml(d.id) : ""}</span></td>
       <td>${payBadgeHtml(d)}</td>
@@ -1385,9 +1462,10 @@ function table(){
     </tr>`;
   }).join("");
   const yLbl = $("fy").value ? ` (Năm ${$("fy").value})` : "";
-  const paidSum = sum(a.filter(d => d.pay === "paid"), "tong");
-  const unpaidSum = sum(a.filter(d => d.pay === "unpaid" && d.st !== "r" && d.st !== "b"), "tong");
-  $("cnt").textContent = `${a.length} hợp đồng${yLbl} · Tổng phí ${vnd(sum(a,"tong"))} VNĐ · Đã thu ${vnd(paidSum)} VNĐ · Chưa thu ${vnd(unpaidSum)} VNĐ`;
+  const aRev = a.filter(isRev);
+  const paidSum = sum(aRev.filter(d => d.pay === "paid"), "tong");
+  const unpaidSum = sum(aRev.filter(d => d.pay === "unpaid"), "tong");
+  $("cnt").textContent = `${a.length} hợp đồng${yLbl} · Doanh thu ${vnd(sum(aRev,"tong"))} VNĐ · Đã thu ${vnd(paidSum)} VNĐ · Chưa thu ${vnd(unpaidSum)} VNĐ`;
 }
 
 function open1(id){
@@ -1451,7 +1529,7 @@ function warn(){
         return `<div class="row2" style="cursor:pointer" onclick="open1('${safeId}')">
           <span>${esc(d.id)} · ${esc(d.xe)} · ${esc(d.bs)} · ${esc(d.kh)}</span>
           <span class="warn-right">
-            <b>${d.days===0?"Hết hạn hôm nay":"Còn "+d.days+" ngày"} (${dt(d.e)})</b>
+            <span class="days-it">${d.days===0?"Hết hạn hôm nay":"Còn "+d.days+" ngày"} (${dt(d.e)})</span>
             <button type="button" class="ebtn rbtn" onclick="openRenew(event,'${safeId}')" title="Tạo hợp đồng mới tái tục cho xe này">Tái tục</button>
             ${zaloButtonsHtml(d.id)}
             <span class="sale-note">Sale: ${esc(d.sale)}</span>
@@ -1755,7 +1833,14 @@ function openContractForm(rec, mode){
   const saleKey = normSale(d.sale);
   const salePhoneInit = saleKey ? (SALE_PHONES[saleKey] || getSavedPhones()["sale:"+saleKey] || "") : "";
   const khPhoneInit = d.khPhone || (isEdit ? (getSavedPhones()["kh:"+d.id] || "") : "");
-  const stOrigVal = (d.stOrig === "R" || d.stOrig === "RỚT") ? "RỚT" : (d.stOrig === "BÁN XE" ? "BÁN XE" : "Hiệu lực");
+  const stOrigNorm = String(d.stOrig || "").trim().toUpperCase();
+  const stOrigVal = (stOrigNorm === "R" || stOrigNorm.includes("RỚT") || stOrigNorm.includes("HỦY"))
+    ? "RỚT"
+    : stOrigNorm.includes("BÁN XE")
+      ? "BÁN XE"
+      : (stOrigNorm.includes("ĐÃ TÁI TỤC") || d.st === "t")
+        ? "Đã tái tục"
+        : "Hiệu lực";
 
   const subLbl = isEdit
     ? ("Chỉnh sửa hợp đồng · " + esc(d.id))
@@ -1777,8 +1862,9 @@ function openContractForm(rec, mode){
       <div class="full"><label>SĐT Sale (tự lưu nếu là Sale mới)</label><input name="salePhone" id="iSalePhone" value="${esc(salePhoneInit)}" placeholder="VD: 0931836911 (không bắt buộc)"></div>
       <div class="full"><label>Hiệu xe *</label><input name="xe" required value="${esc(cleanDash(d.xe))}" placeholder="VD: PORSCHE MACAN"></div>
       <div><label>Biển số</label><input name="bs" value="${esc(cleanDash(d.bs))}" placeholder="VD: 51K-123.45"></div>
-      <div><label>Trạng thái gốc</label><select name="stOrig">
+      <div><label>Trạng thái gốc</label><select name="stOrig" id="iStOrig">
         <option value="Hiệu lực"${stOrigVal==="Hiệu lực"?" selected":""}>Hiệu lực</option>
+        <option value="Đã tái tục"${stOrigVal==="Đã tái tục"?" selected":""}>Đã tái tục</option>
         <option value="RỚT"${stOrigVal==="RỚT"?" selected":""}>RỚT</option>
         <option value="BÁN XE"${stOrigVal==="BÁN XE"?" selected":""}>BÁN XE</option>
       </select></div>
@@ -1808,9 +1894,10 @@ function openContractForm(rec, mode){
       </div>
       <div class="full"><label>Chủ xe / Khách hàng *</label><input name="kh" required value="${esc(cleanDash(d.kh))}" placeholder="Họ tên hoặc Tên công ty"></div>
       <div><label>SĐT Chủ xe / Khách hàng</label><input name="khPhone" id="iKhPhone" type="tel" inputmode="tel" value="${esc(khPhoneInit)}" placeholder="VD: 0901234567"></div>
-      <div><label>Trạng thái thanh toán *</label><select name="payStatus">
+      <div><label>Trạng thái thanh toán *</label><select name="payStatus" id="iPayStatus">
         <option value="unpaid"${d.pay==="unpaid"?" selected":""}>Chưa thu phí</option>
-        <option value="paid"${d.pay!=="unpaid"?" selected":""}>Đã thu phí</option>
+        <option value="paid"${d.pay==="paid"?" selected":""}>Đã thu phí</option>
+        <option value="stop"${d.pay==="stop" || stOrigVal==="RỚT"?" selected":""}>Dừng</option>
       </select></div>
       <div class="full"><label>Ngân hàng thụ hưởng (nếu vay NH)</label><input id="iBankQuick" placeholder="VD: BIDV, VCB, TCB… (tự nối vào ghi chú)"></div>
       <div class="full"><label>Địa chỉ HĐ</label><input name="dc" value="${esc(cleanDash(d.dc))}" placeholder="Địa chỉ trên hợp đồng"></div>
@@ -1828,11 +1915,21 @@ function openContractForm(rec, mode){
       </div>
       <div class="full factions">
         <button type="submit" class="${isRenew ? "cta-green" : "cta"}" id="btnSave" style="flex:1">${btnTxt}</button>
+        ${isEdit ? `<button type="button" class="ebtn dbtn" id="btnDelContract" onclick="deleteContract('${esc(d.id).replace(/'/g,"\\'")}')" style="padding:10px 14px;font-size:12px">🗑 Xóa hợp đồng</button>` : ""}
         <button type="button" class="tg" onclick="$('dr').classList.remove('o');closeDatePicker()">Hủy</button>
       </div>
       <div class="full" id="fMsg"></div>
     </form>`;
 
+  if ($("iStOrig") && $("iPayStatus")) {
+    $("iStOrig").onchange = () => {
+      if ($("iStOrig").value === "RỚT") {
+        $("iPayStatus").value = "stop";
+      } else if ($("iPayStatus").value === "stop") {
+        $("iPayStatus").value = "unpaid";
+      }
+    };
+  }
   $("iSale").oninput = () => {
     const k = normSale($("iSale").value);
     const p = SALE_PHONES[k] || getSavedPhones()["sale:"+k] || "";
@@ -1903,6 +2000,39 @@ async function postToAppsScript(apiUrl, payload){
   return json;
 }
 
+async function deleteContract(id){
+  const rec = D.find(x => x.id === id);
+  if (!rec) return;
+  const info = `${rec.id} · ${rec.xe}${rec.bs && rec.bs !== "—" ? " (" + rec.bs + ")" : ""} · KH: ${rec.kh}`;
+  if (!window.confirm(`Xác nhận xóa vĩnh viễn hợp đồng này?\n\n${info}\n\n(Thao tác này sẽ xóa dòng tương ứng trên Google Sheet)`)) return;
+
+  const btn = $("btnDelContract");
+  const msg = $("fMsg");
+  const apiUrl = getApiUrl();
+  if (btn) { btn.disabled = true; btn.textContent = "Đang xóa…"; }
+  if (msg) msg.innerHTML = `<div class="msg">Đang xóa hợp đồng <b>${esc(rec.id)}</b>…</div>`;
+
+  try {
+    if (apiUrl) {
+      await postToAppsScript(apiUrl, {
+        action: "delete",
+        gid: Number(SHEET_GID),
+        id: rec.id
+      });
+    }
+    markDeletedRow(rec.id);
+    D = D.filter(x => x.id !== rec.id);
+    renderAll();
+    $("dr").classList.remove("o");
+    closeDatePicker();
+    showToast(`Đã xóa hợp đồng <b>${esc(rec.id)}</b>${apiUrl ? " và đồng bộ Google Sheet" : ""}.`, 3200);
+    if (apiUrl) setTimeout(() => loadData(false, true), 900);
+  } catch(err) {
+    if (msg) msg.innerHTML = `<div class="msg err">Lỗi xóa hợp đồng: ${esc(err.message)}</div>`;
+    if (btn) { btn.disabled = false; btn.textContent = "🗑 Xóa hợp đồng"; }
+  }
+}
+
 async function submitContract(ev){
   ev.preventDefault();
   closeDatePicker();
@@ -1971,7 +2101,7 @@ async function submitContract(ev){
       contractLink = upRes.fileUrl;
     }
 
-    const payLabel = g("payStatus") === "unpaid" ? "Chưa thu phí" : "Đã thu phí";
+    const payLabel = (stCode === "r" || g("payStatus") === "stop") ? "Dừng" : (g("payStatus") === "unpaid" ? "Chưa thu phí" : "Đã thu phí");
     const khPhoneVal = normPhone(g("khPhone")) || g("khPhone");
     if (khPhoneVal) savePhone("kh:" + g("id"), khPhoneVal);
     const row23 = [
