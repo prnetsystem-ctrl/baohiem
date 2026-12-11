@@ -115,6 +115,13 @@ td{padding:10px clamp(6px,.75vw,12px);border-top:1px solid var(--line);vertical-
 .sales{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:24px}
 .sales .card{cursor:pointer}.sales .card:hover{border-color:var(--fg)}
 .sales h3{margin:6px 0 16px;font-size:22px;font-weight:600}
+.syoy{text-align:right;line-height:1.25}
+.syoy b{display:block;font-size:13px;font-weight:600}
+.syoy b.up{color:var(--green)}
+.syoy b.dn{color:var(--red)}
+.syoy b.nw{color:var(--blue)}
+.syoy b.fl{color:var(--mut)}
+.syoy small{display:block;font-size:11px;color:var(--mut);margin-top:1px}
 .row2{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:13px;padding:6px 0;border-top:1px solid var(--line)}
 .stack{display:flex;height:6px;margin:16px 0 6px;background:var(--soft)}.stack i{display:block}
 #dr{position:fixed;inset:0 0 0 auto;width:min(500px,100%);background:var(--bg);border-left:1px solid var(--line);padding:calc(28px + env(safe-area-inset-top,0px)) 28px 28px;overflow:auto;transform:translateX(100%);transition:transform .25s;z-index:9}
@@ -1364,11 +1371,30 @@ function getSaleList(){
 
 function sales(){
   const F = getFilteredData();
+  const curY = Number(($("fy") && $("fy").value) || NOW.getFullYear());
+  const prevY = curY - 1;
   const col = {c:"#0a7a3d", w:"#d5001c", h:"#9a9ca0", t:"#0068ff", r:"#d5001c", b:"#b26a00"};
   const list = getSaleList();
   $("sl").innerHTML = list.map(n => {
     const a = F.filter(d => normSale(d.sale) === n);
     const aRev = a.filter(isRev);
+    const allSaleRev = D.filter(d => normSale(d.sale) === n && isRev(d));
+    const curArr = allSaleRev.filter(d => getRecordYear(d) === String(curY));
+    const prevArr = allSaleRev.filter(d => getRecordYear(d) === String(prevY));
+    const revCur = sum(curArr, "tong");
+    const revPrev = sum(prevArr, "tong");
+
+    let yoyTxt = "—", yoyCls = "fl";
+    if (revPrev > 0) {
+      const pct = ((revCur - revPrev) / revPrev) * 100;
+      yoyTxt = (pct >= 0 ? "▲ +" : "▼ ") + pct.toLocaleString("vi-VN", {maximumFractionDigits: 1}) + "%";
+      yoyCls = pct >= 0 ? "up" : "dn";
+    } else if (revCur > 0) {
+      yoyTxt = "Mới (" + curY + ")";
+      yoyCls = "nw";
+    }
+    const yoyTip = `Năm ${curY}: ${vnd(revCur)} đ (${curArr.length} HĐ) | Năm ${prevY}: ${vnd(revPrev)} đ (${prevArr.length} HĐ)`;
+
     const meta = SALES_CATALOG.find(s => normSale(s.name) === n);
     const sub = [meta && meta.code, meta && meta.phone, meta && meta.status && meta.status !== "Đang làm việc" ? meta.status : ""].filter(Boolean).join(" · ");
     return `<div class="card" onclick="go('${esc(n).replace(/'/g,"\\'")}')">
@@ -1377,6 +1403,7 @@ function sales(){
       <div class="row2"><span>Số hợp đồng</span><b>${a.length}</b></div>
       <div class="row2"><span>Giá trị xe</span><b>${ty(sum(aRev,"gt"))}</b></div>
       <div class="row2"><span>Tổng phí BH</span><b>${ty(sum(aRev,"tong"))}</b></div>
+      <div class="row2" title="${esc(yoyTip)}"><span>Tăng/giảm ${curY} vs ${prevY}</span><span class="syoy"><b class="${yoyCls}">${yoyTxt}</b><small>${tr(revCur)} / ${tr(revPrev)}</small></span></div>
       <div class="row2"><span>Rớt / Bán xe</span><b>${a.filter(d=>d.st==="r").length} / ${a.filter(d=>d.st==="b").length}</b></div>
     </div>`;
   }).join("");
