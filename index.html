@@ -83,8 +83,8 @@ td{padding:10px clamp(6px,.75vw,12px);border-top:1px solid var(--line);vertical-
   #contracts th:nth-child(7){width:7.5%}
   #contracts th:nth-child(8){width:9%}
   #contracts th:nth-child(9){width:8%}
-  #contracts th:nth-child(10){width:15.5%}
-  #contracts th:nth-child(11){width:9.5%}
+  #contracts th:nth-child(10){width:14%}
+  #contracts th:nth-child(11){width:11%}
   #contracts td.n{font-variant-numeric:tabular-nums}
   #contracts .ebtn,#contracts .zbtn,#contracts .pay-btn,#contracts .tag{padding:2px 6px;font-size:clamp(10px,.76vw,11px)}
   #contracts .bk-pill{font-size:10.5px;padding:1px 5px}
@@ -1548,6 +1548,7 @@ function table(){
         ${viewBtn}
         <button type="button" class="ebtn rbtn" onclick="openRenew(event,'${safeId}')" title="Tạo hợp đồng mới tái tục giữ nguyên lịch sử năm cũ">Tái tục</button>
         <button type="button" class="ebtn" onclick="openEdit(event,'${safeId}')" title="Chỉnh sửa thông tin hợp đồng này">Sửa</button>
+        <button type="button" class="ebtn dbtn" onclick="deleteContract('${safeId}',event)" title="Xóa hợp đồng này khỏi Google Sheet và đồng bộ lại website">Xóa</button>
       </span></td>
     </tr>`;
   }).join("");
@@ -1584,6 +1585,7 @@ function open1(id){
       ${viewBtn}
       <button type="button" class="ebtn rbtn" onclick="openRenew(event,'${safeId}')">↻ Tái tục</button>
       <button type="button" class="ebtn" onclick="openEdit(event,'${safeId}')">✎ Sửa</button>
+      <button type="button" class="ebtn dbtn" onclick="deleteContract('${safeId}',event)">🗑 Xóa</button>
     </div>
     <div style="margin-top:20px">
       ${payRow}
@@ -2477,17 +2479,20 @@ async function postToAppsScript(apiUrl, payload){
   return json;
 }
 
-async function deleteContract(id){
+async function deleteContract(id, ev){
+  if (ev) { ev.stopPropagation(); ev.preventDefault(); }
   const rec = D.find(x => x.id === id);
   if (!rec) return;
   const info = `${rec.id} · ${rec.xe}${rec.bs && rec.bs !== "—" ? " (" + rec.bs + ")" : ""} · KH: ${rec.kh}`;
-  if (!window.confirm(`Xác nhận xóa vĩnh viễn hợp đồng này?\n\n${info}\n\n(Thao tác này sẽ xóa dòng tương ứng trên Google Sheet)`)) return;
+  if (!window.confirm(`Bạn có muốn xóa hợp đồng này không?\n\n${info}\n\n(Dữ liệu sẽ tự động xóa trên Google Sheet và đồng bộ lại trên website)`)) return;
 
-  const btn = $("btnDelContract");
+  const triggerBtn = (ev && ev.currentTarget && ev.currentTarget.tagName === "BUTTON") ? ev.currentTarget : $("btnDelContract");
+  const origBtnText = triggerBtn ? triggerBtn.textContent : "";
   const msg = $("fMsg");
   const apiUrl = getApiUrl();
-  if (btn) { btn.disabled = true; btn.textContent = "Đang xóa…"; }
-  if (msg) msg.innerHTML = `<div class="msg">Đang xóa hợp đồng <b>${esc(rec.id)}</b>…</div>`;
+  if (triggerBtn) { triggerBtn.disabled = true; triggerBtn.textContent = "Đang xóa…"; }
+  if (msg) msg.innerHTML = `<div class="msg">Đang xóa hợp đồng <b>${esc(rec.id)}</b> và cập nhật Google Sheet…</div>`;
+  else showToast(`Đang xóa hợp đồng <b>${esc(rec.id)}</b>…`, 2500);
 
   try {
     if (apiUrl) {
@@ -2502,11 +2507,17 @@ async function deleteContract(id){
     renderAll();
     $("dr").classList.remove("o");
     closeDatePicker();
-    showToast(`Đã xóa hợp đồng <b>${esc(rec.id)}</b>${apiUrl ? " và đồng bộ Google Sheet" : ""}.`, 3200);
+    showToast(
+      apiUrl
+        ? `Đã xóa hợp đồng <b>${esc(rec.id)}</b>, cập nhật Google Sheet và đồng bộ lại website.`
+        : `Đã xóa hợp đồng <b>${esc(rec.id)}</b> trên trình duyệt (cần gắn URL Apps Script để đồng bộ lên Google Sheet).`,
+      3800
+    );
     if (apiUrl) setTimeout(() => loadData(false, true), 900);
   } catch(err) {
     if (msg) msg.innerHTML = `<div class="msg err">Lỗi xóa hợp đồng: ${esc(err.message)}</div>`;
-    if (btn) { btn.disabled = false; btn.textContent = "🗑 Xóa hợp đồng"; }
+    showToast(`Lỗi xóa hợp đồng <b>${esc(rec.id)}</b>: ${esc(err.message)}`, 4800);
+    if (triggerBtn) { triggerBtn.disabled = false; triggerBtn.textContent = origBtnText || "Xóa"; }
   }
 }
 
