@@ -2089,11 +2089,7 @@ function openContractForm(rec, mode, wordCtx){
       <input type="hidden" name="oldId" value="${isEdit ? esc(d.id) : ""}">
       <input type="hidden" name="link" id="iLink" value="${esc(d.link || "")}">
       <div><label>Mã HĐ trên hệ thống</label><input name="id" required readonly value="${esc(d.id)}" style="background:var(--soft);color:var(--mut);cursor:not-allowed" title="Mã hợp đồng tự động cấp trên hệ thống, không thể chỉnh sửa"></div>
-      ${isAdmin()
-        ? `<div><label>Sale phụ trách * (gõ tên mới để tự tạo)</label><input name="sale" id="iSale" list="dlSales" required value="${esc(d.sale)}" placeholder="VD: A DŨNG hoặc tên Sale mới"><datalist id="dlSales">${allSales.map(s=>`<option value="${esc(s)}">`).join("")}</datalist></div>
-      <div class="full"><label>SĐT Sale (tự lưu nếu là Sale mới)</label><input name="salePhone" id="iSalePhone" value="${esc(salePhoneInit)}" placeholder="VD: 0931836911 (không bắt buộc)"></div>`
-        : `<div><label>Gán cho Sale phụ trách *</label><select name="sale" id="iSale" required><option value="">-- Chọn Sale phụ trách --</option>${allSales.map(s=>`<option value="${esc(s)}"${normSale(d.sale)===normSale(s)?" selected":""}>${esc(s)}</option>`).join("")}</select></div>`
-      }
+      <div><label>Sale phụ trách *</label><select name="sale" id="iSale" required><option value="">-- Chọn Sale phụ trách --</option>${allSales.map(s=>`<option value="${esc(s)}"${normSale(d.sale)===normSale(s)?" selected":""}>${esc(s)}</option>`).join("")}</select></div>
       <div class="full"><label>Hiệu xe *</label><input name="xe" required value="${esc(cleanDash(d.xe))}" placeholder="VD: PORSCHE MACAN"></div>
       <div><label>Biển số</label><input name="bs" value="${esc(cleanDash(d.bs))}" placeholder="VD: 51K-123.45"></div>
       <div><label>Trạng thái gốc</label><select name="stOrig" id="iStOrig">
