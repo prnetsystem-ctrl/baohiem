@@ -276,7 +276,7 @@ body.locked > *:not(#loginScreen){display:none!important}
     <option value="">Tất cả năm</option>
   </select>
   <button class="tg" id="tg" title="Giao diện: Tự động theo hệ thống / Sáng / Tối"></button>
-  <button class="tg" id="btnFreeze" onclick="toggleFreezeView()" title="Đang đóng băng dữ liệu cũ (chỉ hiển thị HĐ mới từ hôm nay). Nhấn để xem tạm dữ liệu cũ.">❄ Khởi điểm</button>
+  <button class="tg" id="btnFreeze" onclick="toggleFreezeView()" title="Chuyển chế độ xem dữ liệu hợp đồng cũ">❄ HĐ cũ</button>
   <button class="tg" id="btnLogout" onclick="doLogout()" title="Đăng xuất và khóa màn hình">Đăng xuất</button>
   <button class="cta" onclick="openAdd()">+ Thêm hợp đồng</button>
 </header>
@@ -305,8 +305,8 @@ body.locked > *:not(#loginScreen){display:none!important}
       <h2>Danh mục Sale</h2>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="tg" onclick="loadData(true)" title="Cập nhật lại dữ liệu từ Google Sheet">↻ Đồng bộ</button>
-        <button class="tg" onclick="openManageSales()" title="Sửa thông tin hoặc xóa nhân viên Sale">⚙ Quản lý Sale</button>
-        <button class="cta-green" onclick="openAddSale()" title="Thêm nhân viên Sale mới">+ Thêm Sale</button>
+        <button class="tg" id="btnManageSales" onclick="openManageSales()" title="Sửa thông tin hoặc xóa nhân viên Sale">⚙ Quản lý Sale</button>
+        <button class="cta-green" id="btnAddSale" onclick="openAddSale()" title="Thêm nhân viên Sale mới">+ Thêm Sale</button>
       </div>
     </div>
     <div class="sales" id="sl"></div>
@@ -349,7 +349,7 @@ body.locked > *:not(#loginScreen){display:none!important}
 
 <footer>
   <div><b>Bản quyền thuộc về LinhDT - BĐTT Phú Thọ - TP.HCM</b></div>
-  <div>
+  <div id="footerSheetLink">
     <a href="https://docs.google.com/spreadsheets/d/1nWiMnpN0AVIrdSmn3PHZMzb0Hb_bsLvxsFOuUn3gmS4/edit?gid=2#gid=2" target="_blank" rel="noopener" style="color:inherit">Mở Google Sheet gốc ↗</a>
   </div>
 </footer>
@@ -363,6 +363,7 @@ const DRIVE_FOLDER_ID = "1fC4XZG1l3haeaFJec7_B3_h_lt1qtHI8";
 // vẫn giữ nguyên trên Google Sheet để tự động matching khi tải hợp đồng mới / tái tục.
 const FREEZE_ENABLED = true;
 const FREEZE_MAX_OLD_ID = 318;
+const NEW_ID_PREFIX = "HD26-";
 const FREEZE_DATE_LABEL = "20/12/2026";
 let showFrozenArchive = false;
 // Dán URL Web App (/exec) mới triển khai từ Google Sheet mới vào đây:
@@ -629,9 +630,12 @@ function payBadgeHtml(d){
   if (d.st === "r" || d.pay === "stop") {
     return `<span class="pay-btn stop" title="Hợp đồng Rớt — Dừng thanh toán & không tính doanh thu">Dừng</span>`;
   }
-  const safeId = esc(d.id).replace(/'/g, "\\'");
   const cls = d.pay === "unpaid" ? "unpaid" : "paid";
   const lbl = PAY_LBL[d.pay] || "Đã thu phí";
+  if (!isAdmin()) {
+    return `<span class="pay-btn ${cls}" style="cursor:default">${lbl}</span>`;
+  }
+  const safeId = esc(d.id).replace(/'/g, "\\'");
   return `<button type="button" class="pay-btn ${cls}" onclick="togglePayment(event,'${safeId}')" title="Nhấn để đổi nhanh trạng thái Đã thu phí / Chưa thu phí">${lbl}</button>`;
 }
 
@@ -839,7 +843,8 @@ function getRecordYear(d){
 }
 
 function isFrozenContract(d){
-  if (!FREEZE_ENABLED || showFrozenArchive || !d) return false;
+  if (!FREEZE_ENABLED || !d) return false;
+  if (showFrozenArchive && isAdmin()) return false;
   const m = String(d.id || "").trim().match(/^HD(\d+)$/i);
   if (m) return parseInt(m[1], 10) <= FREEZE_MAX_OLD_ID;
   return false;
@@ -852,33 +857,41 @@ function getFilteredData(){
   const y = $("fy") ? $("fy").value : "";
   return y ? base.filter(d => getRecordYear(d) === y) : base;
 }
+function applyRoleUI(){
+  const admin = isAdmin();
+  if ($("btnFreeze")) $("btnFreeze").style.display = (FREEZE_ENABLED && admin) ? "" : "none";
+  if ($("btnManageSales")) $("btnManageSales").style.display = admin ? "" : "none";
+  if ($("btnAddSale")) $("btnAddSale").style.display = admin ? "" : "none";
+  if ($("footerSheetLink")) $("footerSheetLink").style.display = admin ? "" : "none";
+  if ($("btnLogout")) {
+    $("btnLogout").textContent = admin ? "Đăng xuất (Quản trị)" : "Đăng xuất (Kiểm duyệt)";
+  }
+}
 function updateFreezeBtn(){
   const b = $("btnFreeze");
   if (!b) return;
-  if (!FREEZE_ENABLED) { b.style.display = "none"; return; }
-  const frozenCnt = D.filter(d => {
-    const m = String(d.id || "").trim().match(/^HD(\d+)$/i);
-    return m && parseInt(m[1], 10) <= FREEZE_MAX_OLD_ID;
-  }).length;
+  if (!FREEZE_ENABLED || !isAdmin()) { b.style.display = "none"; return; }
+  b.style.display = "";
   if (showFrozenArchive) {
-    b.textContent = "👁 Đang xem cả HĐ cũ";
+    b.textContent = "👁 Đang xem HĐ cũ";
     b.style.borderColor = "var(--blue)";
     b.style.color = "var(--blue)";
   } else {
-    b.textContent = `❄ Khởi điểm (ẩn ${frozenCnt} HĐ cũ)`;
+    b.textContent = "❄ HĐ cũ";
     b.style.borderColor = "";
     b.style.color = "";
   }
 }
 function toggleFreezeView(){
+  if (!isAdmin()) return;
   showFrozenArchive = !showFrozenArchive;
   ovPick = null;
   renderAll();
   showToast(
     showFrozenArchive
-      ? "Đang hiển thị toàn bộ dữ liệu lịch sử (bao gồm các hợp đồng cũ đã đóng băng)."
-      : `Đã bật chế độ khởi điểm từ ${FREEZE_DATE_LABEL} (ẩn hợp đồng cũ, vẫn tự động đối chiếu tái tục).`,
-    3600
+      ? "Đang hiển thị cả dữ liệu hợp đồng cũ."
+      : "Đã ẩn dữ liệu hợp đồng cũ.",
+    3000
   );
 }
 
@@ -1113,6 +1126,7 @@ function normalizeLifecycle(records){
 
 function renderAll(){
   normalizeLifecycle(D);
+  applyRoleUI();
   updateFreezeBtn();
   refreshFilters();
   updateHeroSub();
@@ -1311,6 +1325,7 @@ function recordToRow23(d){
 
 async function togglePayment(ev, id){
   if (ev) { ev.stopPropagation(); ev.preventDefault(); }
+  if (!isAdmin()) return;
   const d = D.find(x => x.id === id);
   if (!d) return;
   const prevPay = d.pay;
@@ -1571,11 +1586,10 @@ function table(){
     const vx = x[sk] ?? "", vy = y[sk] ?? "";
     return (vx > vy ? 1 : vx < vy ? -1 : 0) * sd;
   });
-  if (!a.length && FREEZE_ENABLED && !showFrozenArchive && D.length > 0 && !q && !s && !t && !p && !b) {
+  if (!a.length && !q && !s && !t && !p && !b) {
     $("tb").innerHTML = `<tr><td colspan="11" style="text-align:center;color:var(--mut);padding:28px 16px;line-height:1.6">
-      <b>Đang ở chế độ khởi điểm (từ ${FREEZE_DATE_LABEL})</b><br>
-      Đã đóng băng và ẩn <b>${D.length} hợp đồng cũ</b> (dữ liệu gốc trên Google Sheet vẫn giữ nguyên để tự động đối chiếu Sale &amp; tái tục).<br>
-      Nhấn <b>+ Thêm hợp đồng</b> hoặc <b>📄 Nhập từ Word</b> để bắt đầu tải hợp đồng mới.
+      Chưa có hợp đồng mới nào.<br>
+      Nhấn <b>+ Thêm hợp đồng</b> hoặc <b>📄 Nhập từ Word</b> để tải hợp đồng lên hệ thống.
     </td></tr>`;
   } else $("tb").innerHTML = a.map(d => {
     const safeId = esc(d.id).replace(/'/g,"\\'");
@@ -1603,8 +1617,8 @@ function table(){
       <td class="n"><span class="zgrp">
         ${viewBtn}
         <button type="button" class="ebtn rbtn" onclick="openRenew(event,'${safeId}')" title="Tạo hợp đồng mới tái tục giữ nguyên lịch sử năm cũ">Tái tục</button>
-        <button type="button" class="ebtn" onclick="openEdit(event,'${safeId}')" title="Chỉnh sửa thông tin hợp đồng này">Sửa</button>
-        <button type="button" class="ebtn dbtn" onclick="deleteContract('${safeId}',event)" title="Xóa hợp đồng này khỏi Google Sheet và đồng bộ lại website">Xóa</button>
+        ${isAdmin() ? `<button type="button" class="ebtn" onclick="openEdit(event,'${safeId}')" title="Chỉnh sửa thông tin hợp đồng này">Sửa</button>
+        <button type="button" class="ebtn dbtn" onclick="deleteContract('${safeId}',event)" title="Xóa hợp đồng này khỏi Google Sheet và đồng bộ lại website">Xóa</button>` : ""}
       </span></td>
     </tr>`;
   }).join("");
@@ -1640,8 +1654,8 @@ function open1(id){
       ${d.st==="w" ? zaloButtonsHtml(d.id) : ""}
       ${viewBtn}
       <button type="button" class="ebtn rbtn" onclick="openRenew(event,'${safeId}')">↻ Tái tục</button>
-      <button type="button" class="ebtn" onclick="openEdit(event,'${safeId}')">✎ Sửa</button>
-      <button type="button" class="ebtn dbtn" onclick="deleteContract('${safeId}',event)">🗑 Xóa</button>
+      ${isAdmin() ? `<button type="button" class="ebtn" onclick="openEdit(event,'${safeId}')">✎ Sửa</button>
+      <button type="button" class="ebtn dbtn" onclick="deleteContract('${safeId}',event)">🗑 Xóa</button>` : ""}
     </div>
     <div style="margin-top:20px">
       ${payRow}
@@ -1672,9 +1686,7 @@ function warn(){
   const activeD = getActiveData();
   const a = activeD.filter(d => d.st === "w").sort((x,y) => x.days - y.days);
   const x = activeD.filter(d => d.st === "h").length;
-  const frozenNote = (FREEZE_ENABLED && !showFrozenArchive && D.length > activeD.length)
-    ? ` · Đang đóng băng ${D.length - activeD.length} HĐ cũ (tự động đối chiếu tái tục khi nhập mới)`
-    : "";
+  const frozenNote = "";
   $("wn").innerHTML = a.length
     ? `<div class="warn"><b class="sx">⚠ ${a.length} xe sắp hết hạn trong 30 ngày tới</b>${a.map(d => {
         const safeId = esc(d.id).replace(/'/g,"\\'");
@@ -1702,6 +1714,7 @@ function nextSaleCode(){
 }
 
 function openManageSales(filterText){
+  if (!isAdmin()) { showToast('Tài khoản Người kiểm duyệt không có quyền quản trị Sale.', 3200); return; }
   const q = String(filterText || "").trim();
   const qNorm = stripAccents(q);
   const list = SALES_CATALOG.filter(s => {
@@ -1755,6 +1768,7 @@ function openManageSales(filterText){
 }
 
 function openSaleForm(saleKey){
+  if (!isAdmin()) { showToast('Tài khoản Người kiểm duyệt không có quyền quản trị Sale.', 3200); return; }
   const rec = saleKey ? SALES_CATALOG.find(s => normSale(s.name) === normSale(saleKey)) : null;
   const isEdit = Boolean(rec);
   const s = rec || {
@@ -1801,6 +1815,7 @@ function openAddSale(){ openSaleForm(null); }
 
 async function submitSale(ev){
   ev.preventDefault();
+  if (!isAdmin()) { showToast('Tài khoản Người kiểm duyệt không có quyền quản trị Sale.', 3200); return; }
   const fd = new FormData(ev.target);
   const g = k => String(fd.get(k) || "").trim();
   const isEdit = g("mode") === "edit";
@@ -1863,6 +1878,7 @@ async function submitSale(ev){
 }
 
 async function deleteSaleItem(saleName){
+  if (!isAdmin()) { showToast('Tài khoản Người kiểm duyệt không có quyền quản trị Sale.', 3200); return; }
   const key = normSale(saleName);
   const rec = SALES_CATALOG.find(s => normSale(s.name) === key);
   if (!rec) return;
@@ -1894,11 +1910,13 @@ async function deleteSaleItem(saleName){
 // ================= THÊM / SỬA / TÁI TỤC HỢP ĐỒNG & TẢI FILE LÊN DRIVE =================
 function nextContractId(){
   let maxN = 0;
+  const escPref = NEW_ID_PREFIX.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const reNew = new RegExp("^" + escPref + "(\\d+)$", "i");
   D.forEach(d => {
-    const m = String(d.id).match(/^HD(\d+)$/i);
+    const m = String(d.id || "").trim().match(reNew);
     if (m) maxN = Math.max(maxN, parseInt(m[1], 10));
   });
-  return "HD" + String(maxN + 1).padStart(3, "0");
+  return NEW_ID_PREFIX + String(maxN + 1).padStart(3, "0");
 }
 
 function cleanDash(v){ return (v && v !== "—") ? v : ""; }
@@ -2020,9 +2038,12 @@ function openContractForm(rec, mode, wordCtx){
       <input type="hidden" name="mode" value="${isEdit ? "edit" : "add"}">
       <input type="hidden" name="oldId" value="${isEdit ? esc(d.id) : ""}">
       <input type="hidden" name="link" id="iLink" value="${esc(d.link || "")}">
-      <div><label>Mã HĐ *</label><input name="id" required value="${esc(d.id)}"></div>
-      <div><label>Sale phụ trách * (gõ tên mới để tự tạo)</label><input name="sale" id="iSale" list="dlSales" required value="${esc(d.sale)}" placeholder="VD: A DŨNG hoặc tên Sale mới"><datalist id="dlSales">${allSales.map(s=>`<option value="${esc(s)}">`).join("")}</datalist></div>
-      <div class="full"><label>SĐT Sale (tự lưu nếu là Sale mới)</label><input name="salePhone" id="iSalePhone" value="${esc(salePhoneInit)}" placeholder="VD: 0931836911 (không bắt buộc)"></div>
+      <div><label>Mã HĐ *</label><input name="id" required value="${esc(d.id)}"${!isAdmin() ? " readonly" : ""}></div>
+      ${isAdmin()
+        ? `<div><label>Sale phụ trách * (gõ tên mới để tự tạo)</label><input name="sale" id="iSale" list="dlSales" required value="${esc(d.sale)}" placeholder="VD: A DŨNG hoặc tên Sale mới"><datalist id="dlSales">${allSales.map(s=>`<option value="${esc(s)}">`).join("")}</datalist></div>
+      <div class="full"><label>SĐT Sale (tự lưu nếu là Sale mới)</label><input name="salePhone" id="iSalePhone" value="${esc(salePhoneInit)}" placeholder="VD: 0931836911 (không bắt buộc)"></div>`
+        : `<div><label>Gán cho Sale phụ trách *</label><select name="sale" id="iSale" required><option value="">-- Chọn Sale phụ trách --</option>${allSales.map(s=>`<option value="${esc(s)}"${normSale(d.sale)===normSale(s)?" selected":""}>${esc(s)}</option>`).join("")}</select></div>`
+      }
       <div class="full"><label>Hiệu xe *</label><input name="xe" required value="${esc(cleanDash(d.xe))}" placeholder="VD: PORSCHE MACAN"></div>
       <div><label>Biển số</label><input name="bs" value="${esc(cleanDash(d.bs))}" placeholder="VD: 51K-123.45"></div>
       <div><label>Trạng thái gốc</label><select name="stOrig" id="iStOrig">
@@ -2093,11 +2114,13 @@ function openContractForm(rec, mode, wordCtx){
       }
     };
   }
-  $("iSale").oninput = () => {
-    const k = normSale($("iSale").value);
-    const p = SALE_PHONES[k] || getSavedPhones()["sale:"+k] || "";
-    if (p) $("iSalePhone").value = p;
-  };
+  if ($("iSale") && $("iSalePhone")) {
+    $("iSale").oninput = () => {
+      const k = normSale($("iSale").value);
+      const p = SALE_PHONES[k] || getSavedPhones()["sale:"+k] || "";
+      if (p) $("iSalePhone").value = p;
+    };
+  }
   if ($("iBankQuick")) {
     $("iBankQuick").onchange = () => {
       const bVal = $("iBankQuick").value.trim();
@@ -2357,6 +2380,7 @@ function findMatchingContract(parsed){
 }
 
 function switchWordToEdit(oldId){
+  if (!isAdmin()) { showToast("Tài khoản Người kiểm duyệt không có quyền sửa đè hợp đồng cũ.", 3200); return; }
   if (!_lastWordParsed) return;
   const oldRec = D.find(x => x.id === oldId);
   if (!oldRec) return;
@@ -2459,9 +2483,9 @@ async function handleWordUpload(inp){
         const bannerHtml = `<div class="wd-banner dup">
           <b>⚠ Phát hiện trùng hợp đồng ${esc(matched.id)}</b> (Sale: <b>${esc(matched.sale)}</b> · Hiệu lực ${dt(matched.s)} → ${dt(matched.e)}).<br>
           Nếu đây là bản chỉnh sửa/bổ sung, bạn có thể cập nhật đè vào <b>${esc(matched.id)}</b> thay vì tạo dòng mới.
-          <div class="wd-act">
+          ${isAdmin() ? `<div class="wd-act">
             <button type="button" class="ebtn vbtn" onclick="switchWordToEdit('${safeOldId}')">✎ Chuyển sang cập nhật ${esc(matched.id)}</button>
-          </div>
+          </div>` : ""}
         </div>`;
         openContractForm(null, "add", { data: newData, file, bannerHtml });
       } else {
@@ -2511,6 +2535,7 @@ async function handleWordUpload(inp){
 function openAdd(){ openContractForm(null, "add"); }
 function openEdit(ev, id){
   if (ev) { ev.stopPropagation(); ev.preventDefault(); }
+  if (!isAdmin()) { showToast("Tài khoản Người kiểm duyệt không có quyền sửa hợp đồng.", 3200); return; }
   const rec = D.find(x => x.id === id);
   if (rec) openContractForm(rec, "edit");
 }
@@ -2542,6 +2567,7 @@ async function postToAppsScript(apiUrl, payload){
 
 async function deleteContract(id, ev){
   if (ev) { ev.stopPropagation(); ev.preventDefault(); }
+  if (!isAdmin()) { showToast("Tài khoản Người kiểm duyệt không có quyền xóa hợp đồng.", 3200); return; }
   const rec = D.find(x => x.id === id);
   if (!rec) return;
   const info = `${rec.id} · ${rec.xe}${rec.bs && rec.bs !== "—" ? " (" + rec.bs + ")" : ""} · KH: ${rec.kh}`;
@@ -2588,6 +2614,10 @@ async function submitContract(ev){
   const fd = new FormData(ev.target);
   const g = k => String(fd.get(k) || "").trim();
   const isEdit = g("mode") === "edit";
+  if (isEdit && !isAdmin()) {
+    $("fMsg").innerHTML = `<div class="msg err">Tài khoản Người kiểm duyệt không có quyền sửa hợp đồng.</div>`;
+    return;
+  }
   const oldId = g("oldId");
   const saleName = normSale(g("sale"));
   const salePhone = normPhone(g("salePhone"));
@@ -2602,7 +2632,7 @@ async function submitContract(ev){
 
   if (salePhone) savePhone("sale:" + saleName, salePhone);
 
-  const isNewSale = !SALES_CATALOG.some(s => normSale(s.name) === saleName);
+  const isNewSale = isAdmin() && !SALES_CATALOG.some(s => normSale(s.name) === saleName);
   const newSaleObj = isNewSale ? {
     code: nextSaleCode(),
     name: saleName,
@@ -2770,10 +2800,20 @@ setTm();
 
 // ================= XÁC THỰC ĐĂNG NHẬP (MÃ HÓA SHA-256) =================
 const AUTH_SALT = "BHX2026#PT#";
-const AUTH_U_HASH = "133ee3d65c0966043a9e0a0597f3744b0efe15e7b8274a93b879dc716d71b150";
-const AUTH_P_HASH = "4eb356df33125a4aaf4977257f292d2445176d80f4c3bbc8050432461aee3d17";
-const AUTH_TOK = "5e58ade46f001b5e4271dbd90071e6cb79a797fcff69d94ee509a0be3cd4902e";
+const AUTH_USERS = [
+  { role: "admin", label: "Quản trị", u: "133ee3d65c0966043a9e0a0597f3744b0efe15e7b8274a93b879dc716d71b150", p: "4eb356df33125a4aaf4977257f292d2445176d80f4c3bbc8050432461aee3d17", tok: "5e58ade46f001b5e4271dbd90071e6cb79a797fcff69d94ee509a0be3cd4902e" },
+  { role: "reviewer", label: "Người kiểm duyệt", u: "9da8d3b360d01acb290c2eac8d2a9ec17a6dce106ff8bdd6c354998be2746f94", p: "6a05e47b010c00487dbb45e3fa1d2be1ae81d6ccb94f51ef5ef943137b645e49", tok: "da977723104fd7118da1e44145a1935c0748c94496516fcddcc2fbc685e2a354" }
+];
 const AUTH_STORE_KEY = "bhx_auth_token_v1";
+let currentRole = "";
+function getAuthRole(){
+  try {
+    const t = sessionStorage.getItem(AUTH_STORE_KEY) || localStorage.getItem(AUTH_STORE_KEY) || "";
+    const found = AUTH_USERS.find(a => a.tok === t);
+    return found ? found.role : "";
+  } catch(e) { return ""; }
+}
+function isAdmin(){ return currentRole === "admin"; }
 
 function sha256Hex(str){
   const bytes = unescape(encodeURIComponent(String(str)));
@@ -2820,25 +2860,30 @@ function sha256Hex(str){
 
 let appStarted = false;
 function isAuthenticated(){
-  try {
-    return sessionStorage.getItem(AUTH_STORE_KEY) === AUTH_TOK || localStorage.getItem(AUTH_STORE_KEY) === AUTH_TOK;
-  } catch(e) { return false; }
+  currentRole = getAuthRole();
+  return Boolean(currentRole);
 }
 
 function unlockApp(){
+  currentRole = getAuthRole();
+  if (!isAdmin()) showFrozenArchive = false;
   document.body.classList.remove("locked");
   const scr = $("loginScreen");
   if (scr) scr.classList.add("hide");
+  applyRoleUI();
   route();
   if (!appStarted) {
     appStarted = true;
     loadData(false);
   } else {
+    renderAll();
     loadData(false, true);
   }
 }
 
 function lockApp(){
+  currentRole = "";
+  showFrozenArchive = false;
   document.body.classList.add("locked");
   const scr = $("loginScreen");
   if (scr) scr.classList.remove("hide");
@@ -2858,11 +2903,15 @@ function doLogin(ev){
   const u = ($("lgUser") ? $("lgUser").value : "").trim().toLowerCase();
   const p = $("lgPass") ? $("lgPass").value : "";
   const errEl = $("lgErr");
-  if (sha256Hex(AUTH_SALT + u) === AUTH_U_HASH && sha256Hex(AUTH_SALT + p) === AUTH_P_HASH) {
+  const uh = sha256Hex(AUTH_SALT + u);
+  const ph = sha256Hex(AUTH_SALT + p);
+  const acc = AUTH_USERS.find(a => a.u === uh && a.p === ph);
+  if (acc) {
     if (errEl) errEl.textContent = "";
+    currentRole = acc.role;
     try {
-      sessionStorage.setItem(AUTH_STORE_KEY, AUTH_TOK);
-      if ($("lgRem") && $("lgRem").checked) localStorage.setItem(AUTH_STORE_KEY, AUTH_TOK);
+      sessionStorage.setItem(AUTH_STORE_KEY, acc.tok);
+      if ($("lgRem") && $("lgRem").checked) localStorage.setItem(AUTH_STORE_KEY, acc.tok);
       else localStorage.removeItem(AUTH_STORE_KEY);
     } catch(e){}
     if ($("lgPass")) $("lgPass").value = "";
