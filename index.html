@@ -173,6 +173,10 @@ footer{border-top:1px solid var(--line);padding:24px 32px;font-size:12px;color:v
 .sm-name{font-weight:600;font-size:14px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .sm-meta{font-size:12px;color:var(--mut);margin-top:3px;line-height:1.45;word-break:break-word}
 .sm-act{display:flex;gap:6px;flex-shrink:0}
+.acc-sec{margin-top:16px;padding:16px;border:1px solid var(--line);border-radius:2px;background:var(--soft)}
+.acc-sec h4{margin:0 0 4px;font-size:15px;font-weight:600}
+.acc-sec .acc-hint{font-size:12px;color:var(--mut);margin:0 0 10px}
+.acc-sec .fg{margin-top:8px}
 /* Toast thông báo */
 #toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,16px);background:var(--fg);color:var(--bg);padding:11px 18px;font-size:13px;border-radius:2px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:20;max-width:min(92vw,560px);text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.22)}
 #toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
@@ -277,6 +281,7 @@ body.locked > *:not(#loginScreen){display:none!important}
   </select>
   <button class="tg" id="tg" title="Giao diện: Tự động theo hệ thống / Sáng / Tối"></button>
   <button class="tg" id="btnFreeze" onclick="toggleFreezeView()" title="Chuyển chế độ xem dữ liệu hợp đồng cũ">❄ HĐ cũ</button>
+  <button class="tg" id="btnAccounts" onclick="openAccountModal()" title="Đổi mật khẩu quản trị & chỉnh sửa tài khoản Người kiểm duyệt" style="display:none">👤 Tài khoản</button>
   <button class="tg" id="btnLogout" onclick="doLogout()" title="Đăng xuất và khóa màn hình">Đăng xuất</button>
   <button class="cta" onclick="openAdd()">+ Thêm hợp đồng</button>
 </header>
@@ -507,6 +512,32 @@ function matchRecord(d, qRaw){
 }
 
 const vnd = v => Math.round(Number(v)||0).toLocaleString("vi-VN");
+const rawMoney = v => {
+  const s = String(v ?? "").replace(/[^\d]/g, "");
+  return s ? Number(s) : 0;
+};
+const fmtMoneyVal = v => {
+  const n = Math.round(Number(v) || 0);
+  return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+};
+function formatMoneyInput(el){
+  if (!el) return;
+  const oldVal = String(el.value || "");
+  const selStart = el.selectionStart != null ? el.selectionStart : oldVal.length;
+  const digitsBefore = oldVal.slice(0, selStart).replace(/[^\d]/g, "").length;
+  const digitsOnly = oldVal.replace(/[^\d]/g, "");
+  const clean = digitsOnly.replace(/^0+(?=\d)/, "");
+  const formatted = clean ? clean.replace(/\B(?=(\d{3})+(?!\d))/g, ".") : "";
+  el.value = formatted;
+  if (document.activeElement === el && el.setSelectionRange) {
+    let pos = 0, seen = 0;
+    while (pos < formatted.length && seen < digitsBefore) {
+      if (/\d/.test(formatted[pos])) seen++;
+      pos++;
+    }
+    try { el.setSelectionRange(pos, pos); } catch(e){}
+  }
+}
 const ty  = v => ((Number(v)||0)/1e9).toLocaleString("vi-VN",{maximumFractionDigits:2}) + " tỷ";
 const tr  = v => ((Number(v)||0)/1e6).toLocaleString("vi-VN",{maximumFractionDigits:1}) + " tr";
 const fmtVN = d => (d instanceof Date && !isNaN(d))
@@ -860,11 +891,14 @@ function getFilteredData(){
 function applyRoleUI(){
   const admin = isAdmin();
   if ($("btnFreeze")) $("btnFreeze").style.display = (FREEZE_ENABLED && admin) ? "" : "none";
+  if ($("btnAccounts")) $("btnAccounts").style.display = admin ? "" : "none";
   if ($("btnManageSales")) $("btnManageSales").style.display = admin ? "" : "none";
   if ($("btnAddSale")) $("btnAddSale").style.display = admin ? "" : "none";
   if ($("footerSheetLink")) $("footerSheetLink").style.display = admin ? "" : "none";
   if ($("btnLogout")) {
-    $("btnLogout").textContent = admin ? "Đăng xuất (Quản trị)" : "Đăng xuất (Kiểm duyệt)";
+    const revAcc = getAuthUsers().find(a => a.role === "reviewer");
+    const revLbl = (revAcc && revAcc.label) ? revAcc.label : "Kiểm duyệt";
+    $("btnLogout").textContent = admin ? "Đăng xuất (Quản trị)" : `Đăng xuất (${revLbl})`;
   }
 }
 function updateFreezeBtn(){
@@ -2056,11 +2090,11 @@ function openContractForm(rec, mode, wordCtx){
       <div><label>Số máy</label><input name="sm" value="${esc(cleanDash(d.sm))}"></div>
       <div><label>Năm SX</label><input name="nam" type="number" value="${esc(cleanDash(d.nam))}"></div>
       <div><label>Số chỗ</label><input name="cho" type="number" value="${esc(cleanDash(d.cho))}"></div>
-      <div><label>Giá trị xe (VNĐ)</label><input name="gt" id="iGt" type="number" step="1000000" min="0" value="${Number(d.gt)||0}"></div>
+      <div><label>Giá trị xe (VNĐ)</label><input name="gt" id="iGt" type="text" inputmode="numeric" value="${fmtMoneyVal(d.gt)}" placeholder="VD: 5.515.000.000"></div>
       <div><label>Tỷ lệ VCX (vd: 0.01 = 1%)</label><input name="rate" id="iRate" type="number" step="0.0001" min="0" value="${Number(d.rate)||0.01}"></div>
-      <div><label>Phí Vật chất xe (VNĐ)</label><input name="vcx" id="iVcx" type="number" min="0" value="${Number(d.vcx)||0}"></div>
-      <div><label>Phí TNDS (VNĐ)</label><input name="td" id="iTd" type="number" min="0" value="${Number(d.td)||0}"></div>
-      <div class="full"><label>Tổng phí BH (VNĐ)</label><input name="tong" id="iTong" type="number" min="0" value="${Number(d.tong)||0}"></div>
+      <div><label>Phí Vật chất xe (VNĐ)</label><input name="vcx" id="iVcx" type="text" inputmode="numeric" value="${fmtMoneyVal(d.vcx)}" placeholder="VD: 55.150.000"></div>
+      <div><label>Phí TNDS (VNĐ)</label><input name="td" id="iTd" type="text" inputmode="numeric" value="${fmtMoneyVal(d.td)}" placeholder="VD: 530.700"></div>
+      <div class="full"><label>Tổng phí BH (VNĐ)</label><input name="tong" id="iTong" type="text" inputmode="numeric" value="${fmtMoneyVal(d.tong)}" placeholder="VD: 55.680.700"></div>
       <div class="full"><label>Điều khoản BS</label><input name="dk" value="${esc(cleanDash(d.dk) || "BS02, 04, 05, 06")}"></div>
       <div>
         <label>Hiệu lực từ (ngày/tháng/năm) *</label>
@@ -2134,18 +2168,19 @@ function openContractForm(rec, mode, wordCtx){
     };
   }
   const calc = () => {
-    const gt = Number($("iGt").value)||0, rate = Number($("iRate").value)||0;
+    const gt = rawMoney($("iGt").value), rate = Number($("iRate").value)||0;
     const vcx = Math.round(gt * rate);
-    $("iVcx").value = vcx;
-    $("iTong").value = vcx + (Number($("iTd").value)||0);
+    $("iVcx").value = fmtMoneyVal(vcx);
+    $("iTong").value = fmtMoneyVal(vcx + rawMoney($("iTd").value));
   };
   const calcTong = () => {
-    $("iTong").value = (Number($("iVcx").value)||0) + (Number($("iTd").value)||0);
+    $("iTong").value = fmtMoneyVal(rawMoney($("iVcx").value) + rawMoney($("iTd").value));
   };
-  $("iGt").oninput = calc;
+  $("iGt").oninput = () => { formatMoneyInput($("iGt")); calc(); };
   $("iRate").oninput = calc;
-  $("iVcx").oninput = calcTong;
-  $("iTd").oninput = calcTong;
+  $("iVcx").oninput = () => { formatMoneyInput($("iVcx")); calcTong(); };
+  $("iTd").oninput = () => { formatMoneyInput($("iTd")); calcTong(); };
+  $("iTong").oninput = () => { formatMoneyInput($("iTong")); };
   $("iS").onchange = () => {
     const d0 = parseDate($("iS").value);
     if (d0) { const e0 = new Date(d0); e0.setFullYear(e0.getFullYear()+1); $("iE").value = fmtVN(e0); }
@@ -2693,11 +2728,11 @@ async function submitContract(ev){
       g("sm"),
       g("nam") ? Number(g("nam")) : "",
       g("cho") ? Number(g("cho")) : "",
-      Number(g("gt")) || 0,
+      rawMoney(g("gt")),
       Number(g("rate")) || 0,
-      Number(g("vcx")) || 0,
-      Number(g("td")) || 0,
-      Number(g("tong")) || 0,
+      rawMoney(g("vcx")),
+      rawMoney(g("td")),
+      rawMoney(g("tong")),
       g("dk"),
       fmtVN(sDate),
       fmtVN(eDate),
@@ -2798,22 +2833,212 @@ function setTm(){
 $("tg").onclick = () => { tm = {auto:"light", light:"dark", dark:"auto"}[tm]; try { localStorage.setItem("tm", tm); } catch(e){} setTm(); };
 setTm();
 
-// ================= XÁC THỰC ĐĂNG NHẬP (MÃ HÓA SHA-256) =================
+// ================= XÁC THỰC ĐĂNG NHẬP (MÃ HÓA SHA-256) & QUẢN LÝ TÀI KHOẢN =================
 const AUTH_SALT = "BHX2026#PT#";
-const AUTH_USERS = [
-  { role: "admin", label: "Quản trị", u: "133ee3d65c0966043a9e0a0597f3744b0efe15e7b8274a93b879dc716d71b150", p: "4eb356df33125a4aaf4977257f292d2445176d80f4c3bbc8050432461aee3d17", tok: "5e58ade46f001b5e4271dbd90071e6cb79a797fcff69d94ee509a0be3cd4902e" },
-  { role: "reviewer", label: "Người kiểm duyệt", u: "9da8d3b360d01acb290c2eac8d2a9ec17a6dce106ff8bdd6c354998be2746f94", p: "6a05e47b010c00487dbb45e3fa1d2be1ae81d6ccb94f51ef5ef943137b645e49", tok: "da977723104fd7118da1e44145a1935c0748c94496516fcddcc2fbc685e2a354" }
+const DEFAULT_AUTH_USERS = [
+  { role: "admin", label: "Quản trị", username: "linh", u: "133ee3d65c0966043a9e0a0597f3744b0efe15e7b8274a93b879dc716d71b150", p: "4eb356df33125a4aaf4977257f292d2445176d80f4c3bbc8050432461aee3d17", tok: "5e58ade46f001b5e4271dbd90071e6cb79a797fcff69d94ee509a0be3cd4902e" },
+  { role: "reviewer", label: "Người kiểm duyệt", username: "kiemduyet", u: "9da8d3b360d01acb290c2eac8d2a9ec17a6dce106ff8bdd6c354998be2746f94", p: "6a05e47b010c00487dbb45e3fa1d2be1ae81d6ccb94f51ef5ef943137b645e49", tok: "da977723104fd7118da1e44145a1935c0748c94496516fcddcc2fbc685e2a354" }
 ];
 const AUTH_STORE_KEY = "bhx_auth_token_v1";
+const AUTH_OVERRIDE_KEY = "bhx_auth_overrides_v1";
 let currentRole = "";
+
+function getAuthOverrides(){
+  return lsGet(AUTH_OVERRIDE_KEY, {});
+}
+function setAuthOverrides(ov){
+  lsSet(AUTH_OVERRIDE_KEY, ov || {});
+}
+function getAuthUsers(){
+  const ov = getAuthOverrides();
+  return DEFAULT_AUTH_USERS.map(def => {
+    const o = ov && ov[def.role] ? ov[def.role] : null;
+    if (!o) return { ...def };
+    return {
+      ...def,
+      label: o.label || def.label,
+      username: o.username || def.username,
+      u: o.u || def.u,
+      p: o.p || def.p,
+      tok: o.tok || def.tok
+    };
+  });
+}
 function getAuthRole(){
   try {
     const t = sessionStorage.getItem(AUTH_STORE_KEY) || localStorage.getItem(AUTH_STORE_KEY) || "";
-    const found = AUTH_USERS.find(a => a.tok === t);
+    const found = getAuthUsers().find(a => a.tok === t);
     return found ? found.role : "";
   } catch(e) { return ""; }
 }
 function isAdmin(){ return currentRole === "admin"; }
+
+async function syncAuthFromServer(){
+  const apiUrl = getApiUrl();
+  if (!apiUrl) return;
+  try {
+    const res = await fetch(apiUrl + (apiUrl.includes("?") ? "&" : "?") + "action=getAuth&_=" + Date.now(), { cache: "no-store" });
+    if (!res.ok) return;
+    const json = await res.json();
+    if (json && json.ok && json.auth && typeof json.auth === "object") {
+      setAuthOverrides(json.auth);
+    }
+  } catch(e){}
+}
+
+async function saveAuthToServer(overrides){
+  setAuthOverrides(overrides);
+  const apiUrl = getApiUrl();
+  if (!apiUrl) return { synced: false };
+  try {
+    await postToAppsScript(apiUrl, { action: "saveAuth", auth: overrides });
+    return { synced: true };
+  } catch(e) {
+    return { synced: false, error: e.message };
+  }
+}
+
+function openAccountModal(){
+  if (!isAdmin()) {
+    showToast("Chỉ tài khoản Quản trị mới được thay đổi mật khẩu và người kiểm duyệt.", 3200);
+    return;
+  }
+  const users = getAuthUsers();
+  const adm = users.find(a => a.role === "admin");
+  const rev = users.find(a => a.role === "reviewer");
+
+  $("dr").innerHTML = `<button class="x" onclick="$('dr').classList.remove('o')" aria-label="Đóng">×</button>
+    <span class="lbl">Quản trị hệ thống · Bảo mật SHA-256</span>
+    <h3>Quản lý tài khoản</h3>
+
+    <div class="acc-sec">
+      <h4>1. Đổi mật khẩu Quản trị (${esc(adm.username)})</h4>
+      <p class="acc-hint">Mật khẩu được mã hóa SHA-256 trước khi lưu.</p>
+      <form class="fg" onsubmit="submitChangeAdminPass(event)">
+        <div class="full"><label>Mật khẩu hiện tại *</label><input name="oldPass" type="password" required autocomplete="current-password" placeholder="Nhập mật khẩu quản trị hiện tại"></div>
+        <div><label>Mật khẩu mới *</label><input name="newPass" type="password" required minlength="4" autocomplete="new-password" placeholder="Tối thiểu 4 ký tự"></div>
+        <div><label>Nhập lại mật khẩu mới *</label><input name="cfmPass" type="password" required minlength="4" autocomplete="new-password" placeholder="Nhập lại mật khẩu mới"></div>
+        <div class="full factions" style="margin-top:6px">
+          <button type="submit" class="cta" id="btnSaveAdmPass">Lưu mật khẩu Quản trị</button>
+        </div>
+        <div class="full" id="fAdmMsg"></div>
+      </form>
+    </div>
+
+    <div class="acc-sec">
+      <h4>2. Chỉnh sửa Người kiểm duyệt</h4>
+      <p class="acc-hint">Đổi tên hiển thị, tên đăng nhập hoặc đặt lại mật khẩu cho Người kiểm duyệt.</p>
+      <form class="fg" onsubmit="submitEditReviewer(event)">
+        <div class="full"><label>Tên hiển thị *</label><input name="revLabel" required value="${esc(rev.label)}" placeholder="VD: Người kiểm duyệt hoặc tên nhân viên"></div>
+        <div><label>Tên đăng nhập *</label><input name="revUser" required value="${esc(rev.username)}" placeholder="VD: kiemduyet"></div>
+        <div><label>Mật khẩu mới</label><input name="revPass" type="password" autocomplete="new-password" placeholder="Để trống nếu giữ nguyên"></div>
+        <div class="full factions" style="margin-top:6px">
+          <button type="submit" class="cta-green" id="btnSaveRev" style="flex:1">Lưu tài khoản Kiểm duyệt</button>
+        </div>
+        <div class="full" id="fRevMsg"></div>
+      </form>
+    </div>
+
+    <div style="margin-top:16px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+      <button type="button" class="ebtn dbtn" onclick="resetAuthDefaults()" style="padding:7px 12px">↺ Khôi phục tài khoản mặc định</button>
+      <button type="button" class="tg" onclick="$('dr').classList.remove('o')">Đóng</button>
+    </div>`;
+  $("dr").classList.add("o");
+}
+
+async function submitChangeAdminPass(ev){
+  ev.preventDefault();
+  if (!isAdmin()) return;
+  const fd = new FormData(ev.target);
+  const oldP = String(fd.get("oldPass") || "");
+  const newP = String(fd.get("newPass") || "");
+  const cfmP = String(fd.get("cfmPass") || "");
+  const msg = $("fAdmMsg");
+  const btn = $("btnSaveAdmPass");
+  const adm = getAuthUsers().find(a => a.role === "admin");
+
+  if (sha256Hex(AUTH_SALT + oldP) !== adm.p) {
+    msg.innerHTML = `<div class="msg err">Mật khẩu hiện tại không đúng.</div>`;
+    return;
+  }
+  if (newP.length < 4) {
+    msg.innerHTML = `<div class="msg err">Mật khẩu mới cần tối thiểu 4 ký tự.</div>`;
+    return;
+  }
+  if (newP !== cfmP) {
+    msg.innerHTML = `<div class="msg err">Mật khẩu nhập lại không khớp.</div>`;
+    return;
+  }
+
+  btn.disabled = true; btn.textContent = "Đang lưu…";
+  const newPHash = sha256Hex(AUTH_SALT + newP);
+  const newTok = sha256Hex("BHX2026#SESSION#" + adm.u + ":" + newPHash);
+  const ov = getAuthOverrides();
+  ov.admin = { label: adm.label, username: adm.username, u: adm.u, p: newPHash, tok: newTok };
+  const res = await saveAuthToServer(ov);
+
+  try {
+    sessionStorage.setItem(AUTH_STORE_KEY, newTok);
+    if (localStorage.getItem(AUTH_STORE_KEY)) localStorage.setItem(AUTH_STORE_KEY, newTok);
+  } catch(e){}
+
+  ev.target.reset();
+  btn.disabled = false; btn.textContent = "Lưu mật khẩu Quản trị";
+  msg.innerHTML = `<div class="msg ok">✓ Đã đổi mật khẩu Quản trị thành công${res.synced ? " và đồng bộ lên hệ thống" : " (lưu trên trình duyệt này)"}.</div>`;
+  showToast("✓ Đã đổi mật khẩu Quản trị thành công.", 4000, "ok");
+}
+
+async function submitEditReviewer(ev){
+  ev.preventDefault();
+  if (!isAdmin()) return;
+  const fd = new FormData(ev.target);
+  const revLabel = String(fd.get("revLabel") || "").trim();
+  const revUserRaw = String(fd.get("revUser") || "").trim().toLowerCase();
+  const revPass = String(fd.get("revPass") || "");
+  const msg = $("fRevMsg");
+  const btn = $("btnSaveRev");
+
+  if (!revLabel || !revUserRaw) {
+    msg.innerHTML = `<div class="msg err">Vui lòng nhập đủ tên hiển thị và tên đăng nhập.</div>`;
+    return;
+  }
+  const adm = getAuthUsers().find(a => a.role === "admin");
+  const rev = getAuthUsers().find(a => a.role === "reviewer");
+  const newUHash = sha256Hex(AUTH_SALT + revUserRaw);
+  if (newUHash === adm.u) {
+    msg.innerHTML = `<div class="msg err">Tên đăng nhập Người kiểm duyệt không được trùng với Quản trị.</div>`;
+    return;
+  }
+  if (revPass && revPass.length < 4) {
+    msg.innerHTML = `<div class="msg err">Mật khẩu mới cần tối thiểu 4 ký tự (hoặc để trống để giữ nguyên).</div>`;
+    return;
+  }
+
+  btn.disabled = true; btn.textContent = "Đang lưu…";
+  const newPHash = revPass ? sha256Hex(AUTH_SALT + revPass) : rev.p;
+  const newTok = sha256Hex("BHX2026#SESSION#REV#" + newUHash + ":" + newPHash);
+  const ov = getAuthOverrides();
+  ov.reviewer = { label: revLabel, username: revUserRaw, u: newUHash, p: newPHash, tok: newTok };
+  const res = await saveAuthToServer(ov);
+
+  btn.disabled = false; btn.textContent = "Lưu tài khoản Kiểm duyệt";
+  if (ev.target.elements.revPass) ev.target.elements.revPass.value = "";
+  msg.innerHTML = `<div class="msg ok">✓ Đã cập nhật Người kiểm duyệt <b>${esc(revLabel)}</b> (user: <b>${esc(revUserRaw)}</b>)${revPass ? " kèm mật khẩu mới" : ""}${res.synced ? " và đồng bộ hệ thống" : ""}.</div>`;
+  showToast(`✓ Đã cập nhật tài khoản Người kiểm duyệt (${esc(revUserRaw)}).`, 4500, "ok");
+}
+
+async function resetAuthDefaults(){
+  if (!isAdmin()) return;
+  if (!window.confirm("Khôi phục mật khẩu Quản trị và tài khoản Người kiểm duyệt về mặc định ban đầu?")) return;
+  await saveAuthToServer({});
+  const defAdm = DEFAULT_AUTH_USERS[0];
+  try {
+    sessionStorage.setItem(AUTH_STORE_KEY, defAdm.tok);
+    if (localStorage.getItem(AUTH_STORE_KEY)) localStorage.setItem(AUTH_STORE_KEY, defAdm.tok);
+  } catch(e){}
+  openAccountModal();
+  showToast("Đã khôi phục tài khoản về mặc định ban đầu.", 3800, "ok");
+}
 
 function sha256Hex(str){
   const bytes = unescape(encodeURIComponent(String(str)));
@@ -2898,14 +3123,19 @@ function toggleLgPass(){
   inp.type = inp.type === "password" ? "text" : "password";
 }
 
-function doLogin(ev){
+async function doLogin(ev){
   if (ev) ev.preventDefault();
   const u = ($("lgUser") ? $("lgUser").value : "").trim().toLowerCase();
   const p = $("lgPass") ? $("lgPass").value : "";
   const errEl = $("lgErr");
   const uh = sha256Hex(AUTH_SALT + u);
   const ph = sha256Hex(AUTH_SALT + p);
-  const acc = AUTH_USERS.find(a => a.u === uh && a.p === ph);
+  let acc = getAuthUsers().find(a => a.u === uh && a.p === ph);
+  if (!acc && getApiUrl()) {
+    if (errEl) errEl.textContent = "Đang kiểm tra tài khoản…";
+    await syncAuthFromServer();
+    acc = getAuthUsers().find(a => a.u === uh && a.p === ph);
+  }
   if (acc) {
     if (errEl) errEl.textContent = "";
     currentRole = acc.role;
@@ -2938,6 +3168,7 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if
 document.addEventListener("visibilitychange", () => { if (!document.hidden && isAuthenticated()) loadData(false, true); });
 setInterval(() => { if (!document.hidden && isAuthenticated()) loadData(false, true); }, 60000);
 
+syncAuthFromServer();
 if (isAuthenticated()) {
   unlockApp();
 } else {
