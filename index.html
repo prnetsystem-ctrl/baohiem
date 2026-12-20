@@ -157,6 +157,15 @@ footer{border-top:1px solid var(--line);padding:24px 32px;font-size:12px;color:v
 .up-file-name{font-size:12px;color:var(--mut);word-break:break-word;flex:1;min-width:140px}
 .up-link{font-size:12px;color:var(--blue);text-decoration:none;font-weight:500}
 .up-link:hover{text-decoration:underline}
+/* Khung nhập tự động từ file Word (.docx) */
+.wd-box{margin-top:14px;padding:12px 14px;border:1px dashed var(--blue);background:rgba(0,104,255,.05);border-radius:2px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.wd-box span{font-size:12.5px;color:var(--fg)}
+.wd-box small{display:block;font-size:11px;color:var(--mut)}
+.wd-banner{margin-top:12px;padding:10px 12px;border-radius:2px;font-size:12.5px;line-height:1.45;border:1px solid var(--line)}
+.wd-banner.new{border-color:var(--blue);background:rgba(0,104,255,.07);color:var(--fg)}
+.wd-banner.renew{border-color:var(--green);background:rgba(10,122,61,.08);color:var(--fg)}
+.wd-banner.dup{border-color:#e65100;background:rgba(230,81,0,.08);color:var(--fg)}
+.wd-banner .wd-act{margin-top:8px;display:flex;gap:8px;flex-wrap:wrap}
 /* Danh sách Quản lý Sale trong ngăn kéo */
 .sm-list{margin-top:14px;border-top:1px solid var(--line)}
 .sm-item{padding:12px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
@@ -318,6 +327,8 @@ body.locked > *:not(#loginScreen){display:none!important}
         <option value="bank">Xe có ngân hàng</option>
         <option value="nobank">Không vay ngân hàng</option>
       </select>
+      <input type="file" id="iWordGlobal" accept=".docx" style="display:none" onchange="handleWordUpload(this)">
+      <button class="tg" onclick="$('iWordGlobal').click()" title="Tải file hợp đồng Word (.docx) để tự lấy thông tin Bên A, đối chiếu tái tục hoặc tạo mới" style="border-color:var(--blue);color:var(--blue)">📄 Nhập từ Word</button>
       <button class="tg" id="btnReload" onclick="loadData(true)" title="Tải lại dữ liệu từ Google Sheet">↻ Đồng bộ</button>
     </div>
     <div class="tw">
@@ -347,7 +358,7 @@ const SHEET_ID = "1nWiMnpN0AVIrdSmn3PHZMzb0Hb_bsLvxsFOuUn3gmS4";
 const SHEET_GID = "2";
 const DRIVE_FOLDER_ID = "1fC4XZG1l3haeaFJec7_B3_h_lt1qtHI8";
 // Dán URL Web App (/exec) mới triển khai từ Google Sheet mới vào đây:
-const DEFAULT_APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyLitGtevvSYzfrNNDSJoTC46QnEpbQ4w7fJ3Wc4BiOZvrTAbt1WUzKVjFd1w3otWiF/exec";
+const DEFAULT_APPS_SCRIPT_URL = "";
 
 const LS_API_KEY = "bhx_apps_script_url_v2";
 const LS_PENDING_KEY = "bhx_pending_rows_v2";
@@ -1854,7 +1865,7 @@ function onPickContractFile(inp){
   lbl.innerHTML = `<b>${esc(f.name)}</b> (${mb} MB) — sẽ tự tạo thư mục theo Sale &amp; Khách hàng khi lưu`;
 }
 
-function openContractForm(rec, mode){
+function openContractForm(rec, mode, wordCtx){
   const m = mode || "add";
   const isEdit = m === "edit";
   const isRenew = m === "renew";
@@ -1863,7 +1874,9 @@ function openContractForm(rec, mode){
   const allSales = getSaleList();
 
   let d;
-  if (isEdit && rec) {
+  if (wordCtx && wordCtx.data) {
+    d = wordCtx.data;
+  } else if (isEdit && rec) {
     d = rec;
   } else if (isRenew && rec) {
     const newStart = (rec.e instanceof Date && !isNaN(rec.e)) ? new Date(rec.e) : today;
@@ -1929,9 +1942,17 @@ function openContractForm(rec, mode){
   const titleTxt = isEdit ? "Sửa hợp đồng" : isRenew ? "Tái tục hợp đồng" : "Thêm hợp đồng";
   const btnTxt = isEdit ? "Lưu thay đổi & Đồng bộ Sheet" : isRenew ? "Lưu tái tục & Đồng bộ Sheet" : "Lưu & Đồng bộ Sheet";
 
+  const wdBannerHtml = (wordCtx && wordCtx.bannerHtml) ? wordCtx.bannerHtml : "";
+  const wdBoxHtml = !isEdit ? `<div class="wd-box">
+      <div><span><b>Nhập nhanh từ file Word (.docx)</b></span><small>Tự đọc thông tin Bên A &amp; xe, đối chiếu tái tục hoặc tạo HĐ mới</small></div>
+      <button type="button" class="ebtn vbtn" onclick="$('iWordGlobal').click()" style="padding:6px 11px">📄 Chọn file .docx</button>
+    </div>` : "";
+
   $("dr").innerHTML = `<button class="x" onclick="$('dr').classList.remove('o');closeDatePicker()" aria-label="Đóng">×</button>
     <span class="lbl">${subLbl}</span>
     <h3>${titleTxt}</h3>
+    ${wdBoxHtml}
+    ${wdBannerHtml}
     <form id="fAdd" class="fg" onsubmit="submitContract(event)">
       <input type="hidden" name="mode" value="${isEdit ? "edit" : "add"}">
       <input type="hidden" name="oldId" value="${isEdit ? esc(d.id) : ""}">
@@ -2044,7 +2065,384 @@ function openContractForm(rec, mode){
     if (d0) { const e0 = new Date(d0); e0.setFullYear(e0.getFullYear()+1); $("iE").value = fmtVN(e0); }
   };
 
+  if (wordCtx && wordCtx.file) {
+    try {
+      const dtFile = new DataTransfer();
+      dtFile.items.add(wordCtx.file);
+      const fi = $("iFile");
+      if (fi) {
+        fi.files = dtFile.files;
+        onPickContractFile(fi);
+      }
+    } catch(e){}
+  }
+
   $("dr").classList.add("o");
+}
+
+// ================= ĐỌC FILE WORD (.DOCX) & TỰ ĐỘNG MATCHING HỢP ĐỒNG =================
+let _lastWordParsed = null;
+
+async function unzipDocxDocumentXml(arrayBuffer){
+  const view = new DataView(arrayBuffer);
+  const bytes = new Uint8Array(arrayBuffer);
+  // Find End of Central Directory (0x06054b50)
+  let eocd = -1;
+  for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65558); i--) {
+    if (view.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error("File không đúng định dạng Word (.docx).");
+
+  const cdCount = view.getUint16(eocd + 10, true);
+  let pos = view.getUint32(eocd + 16, true);
+  const dec = new TextDecoder("utf-8");
+
+  for (let i = 0; i < cdCount; i++) {
+    if (view.getUint32(pos, true) !== 0x02014b50) break;
+    const method = view.getUint16(pos + 10, true);
+    const compSize = view.getUint32(pos + 20, true);
+    const nameLen = view.getUint16(pos + 28, true);
+    const extraLen = view.getUint16(pos + 30, true);
+    const commentLen = view.getUint16(pos + 32, true);
+    const localOff = view.getUint32(pos + 42, true);
+    const name = dec.decode(bytes.subarray(pos + 46, pos + 46 + nameLen));
+    pos += 46 + nameLen + extraLen + commentLen;
+
+    if (name === "word/document.xml") {
+      const lNameLen = view.getUint16(localOff + 26, true);
+      const lExtraLen = view.getUint16(localOff + 28, true);
+      const dataStart = localOff + 30 + lNameLen + lExtraLen;
+      const compData = bytes.subarray(dataStart, dataStart + compSize);
+      if (method === 0) return dec.decode(compData);
+      if (method === 8) {
+        if (typeof DecompressionStream === "undefined") {
+          throw new Error("Trình duyệt chưa hỗ trợ giải nén .docx trực tiếp. Vui lòng dùng Chrome/Edge/Firefox/Safari bản mới.");
+        }
+        const ds = new DecompressionStream("deflate-raw");
+        const stream = new Blob([compData]).stream().pipeThrough(ds);
+        const outBuf = await new Response(stream).arrayBuffer();
+        return dec.decode(outBuf);
+      }
+      throw new Error("Phương thức nén trong file Word không được hỗ trợ (" + method + ").");
+    }
+  }
+  throw new Error("Không tìm thấy nội dung word/document.xml trong file Word.");
+}
+
+function parseDocxContractXml(xmlStr){
+  const doc = new DOMParser().parseFromString(xmlStr, "application/xml");
+  const W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+  const getText = (el) => {
+    const nodes = el.getElementsByTagNameNS(W_NS, "t");
+    let s = "";
+    for (let i = 0; i < nodes.length; i++) s += nodes[i].textContent || "";
+    return s.replace(/\s+/g, " ").trim();
+  };
+
+  // Extract tables
+  const tblNodes = doc.getElementsByTagNameNS(W_NS, "tbl");
+  const tables = [];
+  for (let ti = 0; ti < tblNodes.length; ti++) {
+    const rows = [];
+    const trNodes = tblNodes[ti].children;
+    for (let ri = 0; ri < trNodes.length; ri++) {
+      if (trNodes[ri].localName !== "tr") continue;
+      const cells = [];
+      const tcNodes = trNodes[ri].children;
+      for (let ci = 0; ci < tcNodes.length; ci++) {
+        if (tcNodes[ci].localName === "tc") cells.push(getText(tcNodes[ci]));
+      }
+      if (cells.length) rows.push(cells);
+    }
+    tables.push(rows);
+  }
+
+  // Extract linear text
+  const body = doc.getElementsByTagNameNS(W_NS, "body")[0];
+  const lines = [];
+  if (body) {
+    for (let i = 0; i < body.children.length; i++) {
+      const ch = body.children[i];
+      if (ch.localName === "p") {
+        const t = getText(ch);
+        if (t) lines.push(t);
+      } else if (ch.localName === "tbl") {
+        const trs = ch.children;
+        for (let r = 0; r < trs.length; r++) {
+          if (trs[r].localName !== "tr") continue;
+          const cs = [];
+          for (let c = 0; c < trs[r].children.length; c++) {
+            if (trs[r].children[c].localName === "tc") {
+              const t = getText(trs[r].children[c]);
+              if (t) cs.push(t);
+            }
+          }
+          if (cs.length) lines.push(cs.join(" | "));
+        }
+      }
+    }
+  }
+  const fullText = lines.join("\n");
+  const out = { kh: "", dc: "", khPhone: "", bank: "", xe: "", bs: "", sk: "", sm: "", nam: "", cho: "", gt: 0, rate: 0, vcx: 0, td: 0, tong: 0, dk: "", s: null, e: null, soHd: "" };
+
+  // 1. Chỉ lấy thông tin BÊN A (dừng ngay trước BÊN B để không lấy nhầm địa chỉ/SĐT PTI)
+  for (const rows of tables) {
+    if (rows.length && rows[0].some(c => /^bên\s*a\b/i.test(c.trim()))) {
+      for (const row of rows) {
+        if (row.length < 2) continue;
+        const k = row[0].trim().toLowerCase();
+        const v = row[1].replace(/^[:\s]+/, "").trim();
+        if (/^bên\s*b\b/i.test(k)) break;
+        if (/^bên\s*a\b/i.test(k) && v) out.kh = v;
+        else if (k.includes("địa chỉ") && v && !out.dc) out.dc = v;
+        else if ((k.includes("điện thoại") || k.includes("sđt")) && v && !out.khPhone) out.khPhone = normPhone(v) || v;
+        else if ((k.includes("thụ hưởng") || k.includes("ngân hàng")) && v) out.bank = v;
+      }
+      break;
+    }
+  }
+  if (!out.kh) {
+    const mKh = fullText.match(/Bên mua bảo hiểm\s*:\s*([^\n|]+)/i);
+    if (mKh) out.kh = mKh[1].trim();
+  }
+  if (!out.bank) {
+    const mBk = fullText.match(/Người thụ hưởng\s*:\s*([^\n|]+)/i);
+    if (mBk && mBk[1].trim() && !/^(không|none|-|—)$/i.test(mBk[1].trim())) out.bank = mBk[1].trim();
+  }
+
+  // 2. Lấy thông tin xe từ bảng Đối tượng bảo hiểm
+  let hang = "", phienBan = "";
+  for (const rows of tables) {
+    const flat = rows.map(r => r.join(" ")).join(" ").toLowerCase();
+    if (flat.includes("số khung") || flat.includes("hãng xe")) {
+      for (const row of rows) {
+        for (let i = 0; i < row.length - 1; i += 2) {
+          const k = row[i].trim().toLowerCase();
+          const v = row[i + 1].replace(/^[:\s]+/, "").trim();
+          if (!v) continue;
+          if (k.includes("hãng xe")) hang = v;
+          else if (k.includes("phiên bản") || k.includes("hiệu xe") || k.includes("loại xe")) phienBan = v;
+          else if (k.includes("biển kiểm soát") || k.includes("biển số")) out.bs = v;
+          else if (k.includes("năm sản xuất") || k.includes("năm sx")) { const m = v.match(/\d{4}/); if (m) out.nam = Number(m[0]); }
+          else if (k.includes("số khung")) out.sk = v;
+          else if (k.includes("số máy")) out.sm = v;
+          else if (k.includes("số chỗ")) { const m = v.match(/\d+/); if (m) out.cho = Number(m[0]); }
+          else if (k.includes("giá trị xe")) { const dg = v.replace(/[^\d]/g, ""); if (dg) out.gt = Number(dg); }
+        }
+      }
+    }
+  }
+  if (hang && phienBan) {
+    out.xe = phienBan.toUpperCase().startsWith(hang.toUpperCase()) ? phienBan : (hang + " " + phienBan);
+  } else {
+    out.xe = hang || phienBan;
+  }
+
+  // 3. Điều khoản bổ sung (BS02, BS04, BS05, BS06...)
+  const bsSet = new Set();
+  const bsRe = /BS(\d{2})/gi;
+  let bm;
+  while ((bm = bsRe.exec(fullText)) !== null) bsSet.add(bm[1]);
+  if (bsSet.size) out.dk = "BS" + Array.from(bsSet).sort().join(", ");
+
+  // 4. Phí bảo hiểm VCX, TNDS, Tổng phí
+  const mVcx = fullText.match(/Bảo hiểm vật chất xe ô tô[\s\S]{0,280}?Phí bảo hiểm[^:]*:\s*([\d.,]+)/i);
+  if (mVcx) out.vcx = Number(mVcx[1].replace(/[^\d]/g, "")) || 0;
+  const mTd = fullText.match(/(?:trách nhiệm dân sự|TNDS)[\s\S]{0,220}?Phí bảo hiểm[^:]*:\s*([\d.,]+)/i);
+  if (mTd) out.td = Number(mTd[1].replace(/[^\d]/g, "")) || 0;
+  const mTong = fullText.match(/Tổng phí bảo hiểm[^:=]*[:=][^0-9]*([\d.,]+)\s*đồng/i);
+  if (mTong) out.tong = Number(mTong[1].replace(/[^\d]/g, "")) || 0;
+  if (!out.tong) out.tong = out.vcx + out.td;
+  if (!out.vcx && out.tong > out.td) out.vcx = out.tong - out.td;
+  if (out.gt > 0 && out.vcx > 0) out.rate = Math.round((out.vcx / out.gt) * 10000) / 10000;
+
+  // 5. Hiệu lực từ / đến
+  const mHl = fullText.match(/bắt đầu từ[^0-9]*?(?:\d{1,2}\s*giờ\s*\d{1,2}\s*phút\s*)?ngày\s*(\d{1,2}[\/\-]\d{1,2}[\/\-]\d{4})[\s\S]{0,140}?đến[^0-9]*?(?:\d{1,2}\s*giờ\s*\d{1,2}\s*phút\s*)?ngày\s*(\d{1,2}[\/\-]\d{1,2}[\/\-]\d{4})/i);
+  if (mHl) {
+    out.s = parseDate(mHl[1]);
+    out.e = parseDate(mHl[2]);
+  }
+
+  // 6. Số hợp đồng gốc
+  const mSo = fullText.match(/(?:^|\n)Số\s*:\s*([^\n]+)/i);
+  if (mSo) out.soHd = mSo[1].trim();
+
+  if (!out.khPhone) out.khPhone = extractPhoneFromText(out.kh) || extractPhoneFromText(out.dc) || "";
+  return out;
+}
+
+function findMatchingContract(parsed){
+  const skP = normCompact(parsed.sk);
+  const bsP = normCompact(parsed.bs);
+  const smP = normCompact(parsed.sm);
+  const cands = D.filter(d => {
+    const skD = normCompact(d.sk);
+    const bsD = normCompact(d.bs);
+    const smD = normCompact(d.sm);
+    if (skP.length >= 6 && skD.length >= 6 && skP === skD) return true;
+    if (bsP.length >= 5 && bsD.length >= 5 && bsP === bsD) return true;
+    if (smP.length >= 5 && smD.length >= 5 && smP === smD) return true;
+    return false;
+  });
+  if (!cands.length) return null;
+  cands.sort((a, b) => {
+    const ea = (a.e instanceof Date && !isNaN(a.e)) ? a.e.getTime() : 0;
+    const eb = (b.e instanceof Date && !isNaN(b.e)) ? b.e.getTime() : 0;
+    return eb - ea;
+  });
+  return cands[0];
+}
+
+function switchWordToEdit(oldId){
+  if (!_lastWordParsed) return;
+  const oldRec = D.find(x => x.id === oldId);
+  if (!oldRec) return;
+  const { parsed, file } = _lastWordParsed;
+  const notes = [];
+  if (cleanDash(oldRec.gc)) notes.push(cleanDash(oldRec.gc));
+  if (parsed.bank && !stripAccents(notes.join(" ")).includes(stripAccents(parsed.bank))) notes.push("Ngân hàng: " + parsed.bank);
+  if (parsed.soHd && !notes.join(" ").includes(parsed.soHd)) notes.push("Số HĐ: " + parsed.soHd);
+
+  const merged = {
+    ...oldRec,
+    xe: parsed.xe || oldRec.xe,
+    bs: parsed.bs || cleanDash(oldRec.bs),
+    sk: parsed.sk || cleanDash(oldRec.sk),
+    sm: parsed.sm || cleanDash(oldRec.sm),
+    nam: parsed.nam || cleanDash(oldRec.nam),
+    cho: parsed.cho || cleanDash(oldRec.cho) || 5,
+    gt: parsed.gt || oldRec.gt,
+    rate: parsed.rate || oldRec.rate || 0.01,
+    vcx: parsed.vcx || oldRec.vcx,
+    td: parsed.td != null ? parsed.td : oldRec.td,
+    tong: parsed.tong || oldRec.tong,
+    dk: parsed.dk || cleanDash(oldRec.dk) || "BS02, 04, 05, 06",
+    s: parsed.s || oldRec.s,
+    e: parsed.e || oldRec.e,
+    kh: parsed.kh || oldRec.kh,
+    khPhone: parsed.khPhone || oldRec.khPhone,
+    dc: parsed.dc || cleanDash(oldRec.dc),
+    gc: notes.join(" · ")
+  };
+  openContractForm(oldRec, "edit", {
+    data: merged,
+    file,
+    bannerHtml: `<div class="wd-banner new"><b>✎ Đang cập nhật vào hợp đồng ${esc(oldRec.id)}</b> từ file Word <b>${esc(file.name)}</b>. Kiểm tra lại và nhấn <b>Lưu thay đổi</b>.</div>`
+  });
+}
+
+async function handleWordUpload(inp){
+  const file = inp && inp.files && inp.files[0];
+  if (!file) return;
+  inp.value = "";
+  if (!/\.docx$/i.test(file.name)) {
+    showToast("Vui lòng chọn file Word định dạng <b>.docx</b>.", 4000);
+    return;
+  }
+  showToast("Đang đọc thông tin Bên A &amp; xe từ file Word…", 2500);
+  try {
+    const buf = await file.arrayBuffer();
+    const xmlStr = await unzipDocxDocumentXml(buf);
+    const parsed = parseDocxContractXml(xmlStr);
+    _lastWordParsed = { parsed, file };
+
+    const matched = findMatchingContract(parsed);
+    const today = new Date();
+    const nextYear = new Date(today); nextYear.setFullYear(nextYear.getFullYear() + 1);
+    const baseNotes = [];
+    if (parsed.bank) baseNotes.push("Ngân hàng: " + parsed.bank);
+    if (parsed.soHd) baseNotes.push("Số HĐ: " + parsed.soHd);
+
+    if (matched) {
+      const mEnd = (matched.e instanceof Date && !isNaN(matched.e)) ? matched.e.getTime() : 0;
+      const pEnd = (parsed.e instanceof Date && !isNaN(parsed.e)) ? parsed.e.getTime() : 0;
+      const pStart = (parsed.s instanceof Date && !isNaN(parsed.s)) ? parsed.s.getTime() : 0;
+      const mStart = (matched.s instanceof Date && !isNaN(matched.s)) ? matched.s.getTime() : 0;
+      const isSameTerm = pStart && mStart && Math.abs(pStart - mStart) <= 864e5 * 10 && Math.abs(pEnd - mEnd) <= 864e5 * 10;
+
+      const mergedNotes = [];
+      if (!isSameTerm) mergedNotes.push("Tái tục từ " + matched.id);
+      if (parsed.bank) mergedNotes.push("Ngân hàng: " + parsed.bank);
+      if (parsed.soHd) mergedNotes.push("Số HĐ: " + parsed.soHd);
+
+      const newData = {
+        id: nextContractId(),
+        sale: matched.sale === "CHƯA PHÂN BỔ" ? "" : matched.sale,
+        stOrig: "Hiệu lực",
+        xe: parsed.xe || cleanDash(matched.xe),
+        bs: parsed.bs || cleanDash(matched.bs),
+        sk: parsed.sk || cleanDash(matched.sk),
+        sm: parsed.sm || cleanDash(matched.sm),
+        nam: parsed.nam || cleanDash(matched.nam) || today.getFullYear(),
+        cho: parsed.cho || cleanDash(matched.cho) || 5,
+        gt: parsed.gt || matched.gt || 0,
+        rate: parsed.rate || matched.rate || 0.01,
+        vcx: parsed.vcx || 0,
+        td: parsed.td || 0,
+        tong: parsed.tong || 0,
+        dk: parsed.dk || cleanDash(matched.dk) || "BS02, 04, 05, 06",
+        s: parsed.s || ((matched.e instanceof Date && !isNaN(matched.e)) ? new Date(matched.e) : today),
+        e: parsed.e || nextYear,
+        kh: parsed.kh || cleanDash(matched.kh),
+        khPhone: parsed.khPhone || matched.khPhone || "",
+        dc: parsed.dc || cleanDash(matched.dc),
+        gc: mergedNotes.join(" · "),
+        link: "",
+        pay: "unpaid"
+      };
+
+      const safeOldId = esc(matched.id).replace(/'/g, "\\'");
+      if (isSameTerm) {
+        const bannerHtml = `<div class="wd-banner dup">
+          <b>⚠ Phát hiện trùng hợp đồng ${esc(matched.id)}</b> (Sale: <b>${esc(matched.sale)}</b> · Hiệu lực ${dt(matched.s)} → ${dt(matched.e)}).<br>
+          Nếu đây là bản chỉnh sửa/bổ sung, bạn có thể cập nhật đè vào <b>${esc(matched.id)}</b> thay vì tạo dòng mới.
+          <div class="wd-act">
+            <button type="button" class="ebtn vbtn" onclick="switchWordToEdit('${safeOldId}')">✎ Chuyển sang cập nhật ${esc(matched.id)}</button>
+          </div>
+        </div>`;
+        openContractForm(null, "add", { data: newData, file, bannerHtml });
+      } else {
+        const bannerHtml = `<div class="wd-banner renew">
+          <b>✓ Khớp xe cũ ${esc(matched.id)} → Tự động Tái tục</b><br>
+          Đã kế thừa Sale <b>${esc(matched.sale)}</b>${matched.khPhone ? " · SĐT " + esc(matched.khPhone) : ""} và điền sẵn thông tin kỳ mới từ file Word (kỳ cũ sẽ tự chuyển sang <b>Đã tái tục</b>).
+        </div>`;
+        openContractForm(matched, "renew", { data: newData, file, bannerHtml });
+      }
+    } else {
+      const newData = {
+        id: nextContractId(),
+        sale: "",
+        stOrig: "Hiệu lực",
+        xe: parsed.xe || "",
+        bs: parsed.bs || "",
+        sk: parsed.sk || "",
+        sm: parsed.sm || "",
+        nam: parsed.nam || today.getFullYear(),
+        cho: parsed.cho || 5,
+        gt: parsed.gt || 0,
+        rate: parsed.rate || 0.01,
+        vcx: parsed.vcx || 0,
+        td: parsed.td || 0,
+        tong: parsed.tong || 0,
+        dk: parsed.dk || "BS02, 04, 05, 06",
+        s: parsed.s || today,
+        e: parsed.e || nextYear,
+        kh: parsed.kh || "",
+        khPhone: parsed.khPhone || "",
+        dc: parsed.dc || "",
+        gc: baseNotes.join(" · "),
+        link: "",
+        pay: "unpaid"
+      };
+      const bannerHtml = `<div class="wd-banner new">
+        <b>✓ Hợp đồng mới (chưa có trong hệ thống)</b><br>
+        Đã tự điền thông tin <b>Bên A (${esc(parsed.kh || "—")})</b>, thông tin xe, phí BH và đính kèm sẵn file Word để tải lên Drive. Vui lòng chọn <b>Sale phụ trách</b> rồi bấm Lưu.
+      </div>`;
+      openContractForm(null, "add", { data: newData, file, bannerHtml });
+    }
+  } catch(err) {
+    showToast("Lỗi đọc file Word: " + esc(err.message), 5000);
+  }
 }
 
 function openAdd(){ openContractForm(null, "add"); }
