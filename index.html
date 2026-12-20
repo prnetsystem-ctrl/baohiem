@@ -176,6 +176,7 @@ footer{border-top:1px solid var(--line);padding:24px 32px;font-size:12px;color:v
 /* Toast thông báo */
 #toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,16px);background:var(--fg);color:var(--bg);padding:11px 18px;font-size:13px;border-radius:2px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:20;max-width:min(92vw,560px);text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.22)}
 #toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+#toast.ok{background:var(--green);color:#fff;font-weight:500}
 #toast a{color:inherit;text-decoration:underline;margin-left:8px;font-weight:600}
 /* Form trong ngăn kéo trượt */
 .fg{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
@@ -507,13 +508,14 @@ const dt = fmtVN;
 const sum = (a,k) => a.reduce((x,y) => x + (Number(y[k])||0), 0);
 
 let toastTimer = null;
-function showToast(html, ms){
+function showToast(html, ms, type){
   const el = $("toast");
   if (!el) return;
   el.innerHTML = html;
+  el.classList.toggle("ok", type === "ok");
   el.classList.add("on");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove("on"), ms || 4500);
+  toastTimer = setTimeout(() => { el.classList.remove("on"); el.classList.remove("ok"); }, ms || 4500);
 }
 
 function normPhone(raw){
@@ -1793,7 +1795,8 @@ async function submitSale(ev){
     });
     addRecentSale(saleObj, isEdit ? oldName : name);
     applyLocalSale();
-    msg.innerHTML = `<div class="msg ok">${isEdit ? "Đã cập nhật Sale" : "Đã thêm Sale mới"} <b>${esc(name)}</b> và đồng bộ Sheet!</div>`;
+    msg.innerHTML = `<div class="msg ok">✓ ${isEdit ? "Đã cập nhật Sale" : "Đã thêm Sale mới"} <b>${esc(name)}</b> và đồng bộ Sheet!</div>`;
+    showToast(`✓ ${isEdit ? "Đã cập nhật" : "Đã tải lên hệ thống"} Sale <b>${esc(name)}</b>.`, 4500, "ok");
     setTimeout(() => { openManageSales(); loadData(false, true); }, 700);
   } catch(err) {
     msg.innerHTML = `<div class="msg err">Lỗi đồng bộ: ${esc(err.message)}</div>`;
@@ -2644,7 +2647,10 @@ async function submitContract(ev){
         setPendingSales(ps);
       }
       applyLocal();
-      msg.innerHTML = `<div class="msg ok">${isEdit ? "Đã cập nhật hợp đồng" : "Đã thêm hợp đồng mới"} <b>${esc(row23[0])}</b>.</div>`;
+      const khNameLocal = row23[18] || "Khách hàng";
+      const xeInfoLocal = row23[3] + (row23[4] ? " · " + row23[4] : "");
+      msg.innerHTML = `<div class="msg ok">✓ ${isEdit ? "Đã cập nhật" : "Đã tải lên hệ thống"} hợp đồng <b>${esc(row23[0])}</b> · KH <b>${esc(khNameLocal)}</b>.</div>`;
+      showToast(`✓ ${isEdit ? "Đã cập nhật" : "Đã tải lên hệ thống"}: <b>${esc(row23[0])}</b> · KH <b>${esc(khNameLocal)}</b> (${esc(xeInfoLocal)})`, 5500, "ok");
       setTimeout(() => $("dr").classList.remove("o"), 800);
       return;
     }
@@ -2663,7 +2669,11 @@ async function submitContract(ev){
     if (newSaleObj) addRecentSale(newSaleObj, saleName);
     applyLocal();
 
-    msg.innerHTML = `<div class="msg ok">${isEdit ? "Đã cập nhật hợp đồng" : "Đã thêm hợp đồng mới"} <b>${esc(row23[0])}</b>${contractLink ? ' · <a class="up-link" href="'+esc(contractLink)+'" target="_blank" rel="noopener">Xem file vừa tải ↗</a>' : ""}.</div>`;
+    const khNameOk = row23[18] || "Khách hàng";
+    const xeInfoOk = row23[3] + (row23[4] ? " · " + row23[4] : "");
+    const driveNote = fileObj && contractLink ? ` · Đã lưu file Drive <a href="${esc(contractLink)}" target="_blank" rel="noopener">Xem file ↗</a>` : "";
+    msg.innerHTML = `<div class="msg ok">✓ ${isEdit ? "Đã cập nhật" : "Đã tải lên hệ thống"} hợp đồng <b>${esc(row23[0])}</b> · KH <b>${esc(khNameOk)}</b>${contractLink ? ' · <a class="up-link" href="'+esc(contractLink)+'" target="_blank" rel="noopener">Xem file ↗</a>' : ""}.</div>`;
+    showToast(`✓ ${isEdit ? "Đã cập nhật" : "Đã tải lên hệ thống"}: <b>${esc(row23[0])}</b> · KH <b>${esc(khNameOk)}</b> (${esc(xeInfoOk)})${driveNote}`, 6000, "ok");
     setTimeout(() => { $("dr").classList.remove("o"); loadData(false, true); }, 900);
   } catch(err) {
     msg.innerHTML = `<div class="msg err">Lỗi đồng bộ: ${esc(err.message)}</div>`;
