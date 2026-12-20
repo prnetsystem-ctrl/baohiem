@@ -10,12 +10,16 @@
 :root[data-theme=dark]{--bg:#0e0e12;--fg:#f2f2f3;--mut:#9a9ca0;--line:#2a2b30;--soft:#17171c;--hero:#000;--herofg:#fff}
 *{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
 body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 "Helvetica Neue",Arial,sans-serif}
-header{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:24px;padding:0 32px;height:64px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-ms-overflow-style:none}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:clamp(10px,1.2vw,20px);padding:0 clamp(14px,1.8vw,28px);height:60px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-ms-overflow-style:none}
 header::-webkit-scrollbar{display:none}
-.logo{font-weight:700;letter-spacing:.32em;font-size:15px;white-space:nowrap}
+.logo{font-weight:700;letter-spacing:.22em;font-size:14px;white-space:nowrap;flex-shrink:0}
 /* Thanh điều hướng kèm slide màu nhận biết tab đang chọn */
-nav{position:relative;display:flex;align-items:center;gap:28px;flex:1;height:100%}
-nav a{color:var(--mut);text-decoration:none;font-size:14px;height:100%;display:flex;align-items:center;white-space:nowrap;transition:color .2s;position:relative}
+nav{position:relative;display:flex;align-items:center;gap:clamp(14px,1.6vw,24px);flex:1;height:100%;min-width:0}
+nav a{color:var(--mut);text-decoration:none;font-size:13.5px;height:100%;display:flex;align-items:center;white-space:nowrap;transition:color .2s;position:relative}
+.hdr-act{display:flex;align-items:center;gap:6px;flex-shrink:0}
+header .fy{min-width:96px;padding:7px 8px;font-size:12px}
+header .tg{padding:7px 10px;font-size:12px}
+header .cta{padding:8px 14px;font-size:12.5px;font-weight:600}
 nav a:hover{color:var(--fg)}
 nav a.on{color:var(--fg)}
 .nav-slide{position:absolute;bottom:0;left:0;height:3px;width:0;background:linear-gradient(90deg,var(--red),#ff3b30);border-radius:3px 3px 0 0;transition:transform .28s cubic-bezier(.4,0,.2,1),width .28s cubic-bezier(.4,0,.2,1),opacity .2s;pointer-events:none;opacity:0}
@@ -278,14 +282,16 @@ body.locked > *:not(#loginScreen){display:none!important}
     <a href="#contracts" data-v="contracts">Dữ liệu Hợp đồng</a>
     <span class="nav-slide" id="navSlide" aria-hidden="true"></span>
   </nav>
-  <select id="fy" class="fy" title="Lọc thống kê & hợp đồng theo năm hiệu lực">
-    <option value="">Tất cả năm</option>
-  </select>
-  <button class="tg" id="tg" title="Giao diện: Tự động theo hệ thống / Sáng / Tối"></button>
-  <button class="tg" id="btnFreeze" onclick="toggleFreezeView()" title="Chuyển chế độ xem dữ liệu hợp đồng cũ">❄ HĐ cũ</button>
-  <button class="tg" id="btnAccounts" onclick="openAccountModal()" title="Đổi mật khẩu quản trị & chỉnh sửa tài khoản Người kiểm duyệt" style="display:none">👤 Tài khoản</button>
-  <button class="tg" id="btnLogout" onclick="doLogout()" title="Đăng xuất và khóa màn hình">Đăng xuất</button>
-  <button class="cta" onclick="openAdd()">+ Thêm hợp đồng</button>
+  <div class="hdr-act">
+    <select id="fy" class="fy" title="Lọc thống kê & hợp đồng theo năm hiệu lực">
+      <option value="">Tất cả năm</option>
+    </select>
+    <button class="tg" id="tg" title="Giao diện: Tự động theo hệ thống / Sáng / Tối"></button>
+    <button class="tg" id="btnFreeze" onclick="toggleFreezeView()" title="Chuyển chế độ xem dữ liệu hợp đồng cũ">❄ HĐ cũ</button>
+    <button class="tg" id="btnAccounts" onclick="openAccountModal()" title="Đổi mật khẩu quản trị & chỉnh sửa tài khoản Người kiểm duyệt" style="display:none">👤 Tài khoản</button>
+    <button class="tg" id="btnLogout" onclick="doLogout()" title="Đăng xuất và khóa màn hình">Đăng xuất</button>
+    <button class="cta" onclick="openAdd()">+ Thêm hợp đồng</button>
+  </div>
 </header>
 
 <section class="hero">
@@ -914,7 +920,9 @@ function applyRoleUI(){
   if ($("btnLogout")) {
     const revAcc = getAuthUsers().find(a => a.role === "reviewer");
     const revLbl = (revAcc && revAcc.label) ? revAcc.label : "Kiểm duyệt";
-    $("btnLogout").textContent = admin ? "Đăng xuất (Quản trị)" : `Đăng xuất (${revLbl})`;
+    const roleLbl = admin ? "Quản trị" : revLbl;
+    $("btnLogout").textContent = "Đăng xuất";
+    $("btnLogout").title = `Đang đăng nhập: ${roleLbl} — Nhấn để đăng xuất`;
   }
 }
 function updateFreezeBtn(){
