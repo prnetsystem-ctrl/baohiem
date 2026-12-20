@@ -276,6 +276,7 @@ body.locked > *:not(#loginScreen){display:none!important}
     <option value="">Tất cả năm</option>
   </select>
   <button class="tg" id="tg" title="Giao diện: Tự động theo hệ thống / Sáng / Tối"></button>
+  <button class="tg" id="btnFreeze" onclick="toggleFreezeView()" title="Đang đóng băng dữ liệu cũ (chỉ hiển thị HĐ mới từ hôm nay). Nhấn để xem tạm dữ liệu cũ.">❄ Khởi điểm</button>
   <button class="tg" id="btnLogout" onclick="doLogout()" title="Đăng xuất và khóa màn hình">Đăng xuất</button>
   <button class="cta" onclick="openAdd()">+ Thêm hợp đồng</button>
 </header>
@@ -358,6 +359,12 @@ body.locked > *:not(#loginScreen){display:none!important}
 const SHEET_ID = "1nWiMnpN0AVIrdSmn3PHZMzb0Hb_bsLvxsFOuUn3gmS4";
 const SHEET_GID = "2";
 const DRIVE_FOLDER_ID = "1fC4XZG1l3haeaFJec7_B3_h_lt1qtHI8";
+// Đóng băng dữ liệu cũ (HD001–HD318): ẩn khỏi giao diện & đưa chỉ số Sale về 0,
+// vẫn giữ nguyên trên Google Sheet để tự động matching khi tải hợp đồng mới / tái tục.
+const FREEZE_ENABLED = true;
+const FREEZE_MAX_OLD_ID = 318;
+const FREEZE_DATE_LABEL = "20/12/2026";
+let showFrozenArchive = false;
 // Dán URL Web App (/exec) mới triển khai từ Google Sheet mới vào đây:
 const DEFAULT_APPS_SCRIPT_URL = "";
 
@@ -831,9 +838,48 @@ function getRecordYear(d){
   return "";
 }
 
+function isFrozenContract(d){
+  if (!FREEZE_ENABLED || showFrozenArchive || !d) return false;
+  const m = String(d.id || "").trim().match(/^HD(\d+)$/i);
+  if (m) return parseInt(m[1], 10) <= FREEZE_MAX_OLD_ID;
+  return false;
+}
+function getActiveData(){
+  return D.filter(d => !isFrozenContract(d));
+}
 function getFilteredData(){
+  const base = getActiveData();
   const y = $("fy") ? $("fy").value : "";
-  return y ? D.filter(d => getRecordYear(d) === y) : D;
+  return y ? base.filter(d => getRecordYear(d) === y) : base;
+}
+function updateFreezeBtn(){
+  const b = $("btnFreeze");
+  if (!b) return;
+  if (!FREEZE_ENABLED) { b.style.display = "none"; return; }
+  const frozenCnt = D.filter(d => {
+    const m = String(d.id || "").trim().match(/^HD(\d+)$/i);
+    return m && parseInt(m[1], 10) <= FREEZE_MAX_OLD_ID;
+  }).length;
+  if (showFrozenArchive) {
+    b.textContent = "👁 Đang xem cả HĐ cũ";
+    b.style.borderColor = "var(--blue)";
+    b.style.color = "var(--blue)";
+  } else {
+    b.textContent = `❄ Khởi điểm (ẩn ${frozenCnt} HĐ cũ)`;
+    b.style.borderColor = "";
+    b.style.color = "";
+  }
+}
+function toggleFreezeView(){
+  showFrozenArchive = !showFrozenArchive;
+  ovPick = null;
+  renderAll();
+  showToast(
+    showFrozenArchive
+      ? "Đang hiển thị toàn bộ dữ liệu lịch sử (bao gồm các hợp đồng cũ đã đóng băng)."
+      : `Đã bật chế độ khởi điểm từ ${FREEZE_DATE_LABEL} (ẩn hợp đồng cũ, vẫn tự động đối chiếu tái tục).`,
+    3600
+  );
 }
 
 function rowToRecord(cells, idx){
@@ -1067,6 +1113,7 @@ function normalizeLifecycle(records){
 
 function renderAll(){
   normalizeLifecycle(D);
+  updateFreezeBtn();
   refreshFilters();
   updateHeroSub();
   overview();
@@ -1325,10 +1372,11 @@ function renderOvDetail(F){
     titlePrefix = "Dòng xe: " + ovPick.label;
     list = F.filter(d => line(d.xe) === ovPick.key);
   } else if (ovPick.chart === "c2") {
-    list = D.filter(d => monthKey(d) === ovPick.key);
+    const activeD = getActiveData();
+    list = activeD.filter(d => monthKey(d) === ovPick.key);
     const k25 = "2025-" + ovPick.key.slice(5);
     const v26 = sum(list.filter(isRev), "tong");
-    const v25 = sum(D.filter(d => isRev(d) && monthKey(d) === k25), "tong");
+    const v25 = sum(activeD.filter(d => isRev(d) && monthKey(d) === k25), "tong");
     const yoyNote = v25 > 0
       ? ` · Cùng kỳ ${ovPick.key.slice(5)}/25: ${vnd(v25)} VNĐ (${v26 >= v25 ? "+" : ""}${(((v26 - v25) / v25) * 100).toLocaleString("vi-VN", { maximumFractionDigits: 1 })}%)`
       : ` · Cùng kỳ ${ovPick.key.slice(5)}/25: 0 VNĐ`;
@@ -1419,7 +1467,7 @@ function overview(){
 
   bars("c1", group(revF, d => line(d.xe), d => d.tong).sort((a,b) => b[1]-a[1]).map(r => [r[0], r[1], r[0]]), tr, 1);
 
-  bars2026YoY("c2", D);
+  bars2026YoY("c2", getActiveData());
 
   const stRows = group(F, d => d.st, () => 1).sort((a,b) => b[1]-a[1]).map(r => [ST[r[0]] || r[0], r[1], r[0]]);
   bars("c3", stRows, v => v+" HĐ", 1);
@@ -1443,7 +1491,7 @@ function sales(){
   $("sl").innerHTML = list.map(n => {
     const a = F.filter(d => normSale(d.sale) === n);
     const aRev = a.filter(isRev);
-    const allSaleRev = D.filter(d => normSale(d.sale) === n && isRev(d));
+    const allSaleRev = getActiveData().filter(d => normSale(d.sale) === n && isRev(d));
     const curArr = allSaleRev.filter(d => getRecordYear(d) === String(curY));
     const prevArr = allSaleRev.filter(d => getRecordYear(d) === String(prevY));
     const revCur = sum(curArr, "tong");
@@ -1523,7 +1571,13 @@ function table(){
     const vx = x[sk] ?? "", vy = y[sk] ?? "";
     return (vx > vy ? 1 : vx < vy ? -1 : 0) * sd;
   });
-  $("tb").innerHTML = a.map(d => {
+  if (!a.length && FREEZE_ENABLED && !showFrozenArchive && D.length > 0 && !q && !s && !t && !p && !b) {
+    $("tb").innerHTML = `<tr><td colspan="11" style="text-align:center;color:var(--mut);padding:28px 16px;line-height:1.6">
+      <b>Đang ở chế độ khởi điểm (từ ${FREEZE_DATE_LABEL})</b><br>
+      Đã đóng băng và ẩn <b>${D.length} hợp đồng cũ</b> (dữ liệu gốc trên Google Sheet vẫn giữ nguyên để tự động đối chiếu Sale &amp; tái tục).<br>
+      Nhấn <b>+ Thêm hợp đồng</b> hoặc <b>📄 Nhập từ Word</b> để bắt đầu tải hợp đồng mới.
+    </td></tr>`;
+  } else $("tb").innerHTML = a.map(d => {
     const safeId = esc(d.id).replace(/'/g,"\\'");
     const isBank = hasBank(d);
     const viewBtn = d.link
@@ -1615,8 +1669,12 @@ function open1(id){
 }
 
 function warn(){
-  const a = D.filter(d => d.st === "w").sort((x,y) => x.days - y.days);
-  const x = D.filter(d => d.st === "h").length;
+  const activeD = getActiveData();
+  const a = activeD.filter(d => d.st === "w").sort((x,y) => x.days - y.days);
+  const x = activeD.filter(d => d.st === "h").length;
+  const frozenNote = (FREEZE_ENABLED && !showFrozenArchive && D.length > activeD.length)
+    ? ` · Đang đóng băng ${D.length - activeD.length} HĐ cũ (tự động đối chiếu tái tục khi nhập mới)`
+    : "";
   $("wn").innerHTML = a.length
     ? `<div class="warn"><b class="sx">⚠ ${a.length} xe sắp hết hạn trong 30 ngày tới</b>${a.map(d => {
         const safeId = esc(d.id).replace(/'/g,"\\'");
@@ -1630,7 +1688,7 @@ function warn(){
           </span>
         </div>`;
       }).join("")}</div>`
-    : `<div class="warn ok"><b>Không có xe nào sắp hết hạn trong 30 ngày tới</b><div class="lbl" style="margin-top:6px">Cập nhật ${dt(NOW)} · ${x} hợp đồng đã quá hạn</div></div>`;
+    : `<div class="warn ok"><b>Không có xe nào sắp hết hạn trong 30 ngày tới</b><div class="lbl" style="margin-top:6px">Cập nhật ${dt(NOW)} · ${x} hợp đồng đã quá hạn${frozenNote}</div></div>`;
 }
 
 // ================= QUẢN LÝ SALE (THÊM / SỬA / XÓA ĐỒNG BỘ DANH MỤC SALE) =================
@@ -1654,7 +1712,7 @@ function openManageSales(filterText){
 
   const rowsHtml = list.length ? list.map(s => {
     const safeKey = esc(s.name).replace(/'/g, "\\'");
-    const countHd = D.filter(d => normSale(d.sale) === normSale(s.name)).length;
+    const countHd = getActiveData().filter(d => normSale(d.sale) === normSale(s.name)).length;
     const ratePct = s.rate ? ((s.rate * 100).toLocaleString("vi-VN", {maximumFractionDigits: 2}) + "%") : "1%";
     const stCls = (s.status || "").toLowerCase().includes("nghỉ") ? "h" : "c";
     return `<div class="sm-item">
