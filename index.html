@@ -10,11 +10,12 @@
 :root[data-theme=dark]{--bg:#0e0e12;--fg:#f2f2f3;--mut:#9a9ca0;--line:#2a2b30;--soft:#17171c;--hero:#000;--herofg:#fff}
 *{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
 body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 "Helvetica Neue",Arial,sans-serif}
-header{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:24px;padding:0 32px;height:64px;overflow-x:auto}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:24px;padding:0 32px;height:64px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-ms-overflow-style:none}
+header::-webkit-scrollbar{display:none}
 .logo{font-weight:700;letter-spacing:.32em;font-size:15px;white-space:nowrap}
 /* Thanh điều hướng kèm slide màu nhận biết tab đang chọn */
-nav{position:relative;display:flex;gap:28px;flex:1}
-nav a{color:var(--mut);text-decoration:none;font-size:14px;padding:22px 0;white-space:nowrap;transition:color .2s;position:relative}
+nav{position:relative;display:flex;align-items:center;gap:28px;flex:1;height:100%}
+nav a{color:var(--mut);text-decoration:none;font-size:14px;height:100%;display:flex;align-items:center;white-space:nowrap;transition:color .2s;position:relative}
 nav a:hover{color:var(--fg)}
 nav a.on{color:var(--fg)}
 .nav-slide{position:absolute;bottom:0;left:0;height:3px;width:0;background:linear-gradient(90deg,var(--red),#ff3b30);border-radius:3px 3px 0 0;transition:transform .28s cubic-bezier(.4,0,.2,1),width .28s cubic-bezier(.4,0,.2,1),opacity .2s;pointer-events:none;opacity:0}
@@ -2087,7 +2088,7 @@ function openContractForm(rec, mode, wordCtx){
       <input type="hidden" name="mode" value="${isEdit ? "edit" : "add"}">
       <input type="hidden" name="oldId" value="${isEdit ? esc(d.id) : ""}">
       <input type="hidden" name="link" id="iLink" value="${esc(d.link || "")}">
-      <div><label>Mã HĐ *</label><input name="id" required value="${esc(d.id)}"${!isAdmin() ? " readonly" : ""}></div>
+      <div><label>Mã HĐ trên hệ thống</label><input name="id" required readonly value="${esc(d.id)}" style="background:var(--soft);color:var(--mut);cursor:not-allowed" title="Mã hợp đồng tự động cấp trên hệ thống, không thể chỉnh sửa"></div>
       ${isAdmin()
         ? `<div><label>Sale phụ trách * (gõ tên mới để tự tạo)</label><input name="sale" id="iSale" list="dlSales" required value="${esc(d.sale)}" placeholder="VD: A DŨNG hoặc tên Sale mới"><datalist id="dlSales">${allSales.map(s=>`<option value="${esc(s)}">`).join("")}</datalist></div>
       <div class="full"><label>SĐT Sale (tự lưu nếu là Sale mới)</label><input name="salePhone" id="iSalePhone" value="${esc(salePhoneInit)}" placeholder="VD: 0931836911 (không bắt buộc)"></div>`
