@@ -27,7 +27,7 @@ nav a.on{color:var(--fg)}
 .cta:disabled{opacity:.5;cursor:not-allowed}
 .cta-green{background:var(--green);color:#fff;border:1px solid var(--green);padding:10px 16px;font-size:12px;letter-spacing:.04em;cursor:pointer;border-radius:2px;white-space:nowrap;font-weight:600}
 .cta-green:hover{filter:brightness(1.08)}
-.btn-excel{display:inline-flex;align-items:center;gap:6px;background:#269252;color:#fff;border:0;padding:10px 16px;font-size:13px;font-weight:600;border-radius:7px;cursor:pointer;white-space:nowrap;font-family:inherit;line-height:1.2;transition:filter .15s,transform .1s}
+.btn-excel{display:inline-flex;align-items:center;justify-content:center;background:#0a7a3d;color:#fff;border:0;padding:10px 20px;font-size:13.5px;font-weight:500;border-radius:4px;cursor:pointer;white-space:nowrap;font-family:inherit;line-height:1.2;transition:filter .15s,transform .1s}
 .btn-excel:hover{filter:brightness(1.08)}
 .btn-excel:active{transform:translateY(1px)}
 .fy{background:var(--bg);color:var(--fg);border:1px solid var(--line);padding:9px 12px;font-size:12px;border-radius:2px;min-width:118px;cursor:pointer;font-family:inherit;white-space:nowrap}
@@ -364,7 +364,7 @@ body.locked > *:not(#loginScreen){display:none!important}
       </select>
       <input type="file" id="iWordGlobal" accept=".docx" style="display:none" onchange="handleWordUpload(this)">
       <button class="tg" onclick="$('iWordGlobal').click()" title="Tải file hợp đồng Word (.docx) để tự lấy thông tin Bên A, đối chiếu tái tục hoặc tạo mới" style="border-color:var(--blue);color:var(--blue)">📄 Nhập từ Word</button>
-      <button class="btn-excel" id="btnExportExcel" onclick="exportContractsExcel()" title="Tải danh sách hợp đồng đang hiển thị ra file Excel (.xlsx)"><svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1a1 1 0 0 1 1 1v7.586l2.293-2.293a1 1 0 1 1 1.414 1.414l-4 4a1 1 0 0 1-1.414 0l-4-4a1 1 0 1 1 1.414-1.414L7 9.586V2a1 1 0 0 1 1-1z"/></svg><span>Xuất Excel</span></button>
+      <button class="btn-excel" id="btnExportExcel" onclick="exportContractsExcel()" title="Tải danh sách hợp đồng đang hiển thị ra file Excel (.xlsx)">Xuất Excel</button>
     </div>
     <div class="tw">
       <table>
@@ -2700,7 +2700,7 @@ function parseDocxContractXml(xmlStr){
   if (mTd) out.td = Number(mTd[1].replace(/[^\d]/g, "")) || 0;
   const mNn = fullText.match(/(?:đối với phụ xe,\s*người ngồi trên xe|tai nạn lái,\s*phụ xe)[\s\S]{0,450}?Phí bảo hiểm[^:]*:\s*([\d.,]+)/i);
   if (mNn) out.td += Number(mNn[1].replace(/[^\d]/g, "")) || 0;
-  const mTong = fullText.match(/Tổng phí bảo hiểm[^:=]*[:=][^0-9]*([\d.,]+)\s*đồng/i);
+  const mTong = fullText.match(/Tổng phí bảo hiểm[^\n:=]*[:=][^\n]*?(\d[\d.,]*)\s*đồng/i);
   if (mTong) out.tong = Number(mTong[1].replace(/[^\d]/g, "")) || 0;
   if (!out.tong) out.tong = out.vcx + out.td;
   if (!out.td && out.vcx > 0 && out.tong > out.vcx) out.td = out.tong - out.vcx;
