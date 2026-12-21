@@ -66,6 +66,10 @@ h2{font-size:26px;font-weight:600;margin:48px 0 20px}
 .yoy-vals em.up{color:var(--green)}
 .yoy-vals em.dn{color:var(--red)}
 .yoy-vals em.nw{color:var(--blue)}
+.yoy-sum{margin-top:10px;padding-top:10px;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;font-size:11.5px;color:var(--mut)}
+.yoy-sum b{color:var(--fg);font-size:12.5px}
+.yoy-sum em{font-style:normal;font-weight:600;margin-left:4px}
+.yoy-sum em.up{color:var(--green)}.yoy-sum em.dn{color:var(--red)}.yoy-sum em.nw{color:var(--blue)}
 /* Khung liệt kê chi tiết khi click vào biểu đồ */
 .ov-detail{margin-top:24px;border:1px solid var(--line);padding:20px 24px}
 .ov-dhead{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
@@ -1338,57 +1342,125 @@ function group(arr, f, v){
   return Object.entries(o);
 }
 
-function bars2026YoY(el, allRecords){
-  const byMonth = {};
-  (allRecords || []).filter(isRev).forEach(d => {
-    const k = monthKey(d);
-    byMonth[k] = (byMonth[k] || 0) + (Number(d.tong) || 0);
+function isRenewContract(d, allRecords){
+  if (!d) return false;
+  if (stripAccents(d.gc || "").includes("tai tuc")) return true;
+  const skA = normCompact(d.sk), bsA = normCompact(d.bs);
+  const hasSk = skA.length >= 6, hasBs = bsA.length >= 5;
+  if (!hasSk && !hasBs) return false;
+  const startA = (d.s instanceof Date && !isNaN(d.s)) ? d.s.getTime() : 0;
+  const yearA = (d.s instanceof Date && !isNaN(d.s)) ? d.s.getFullYear() : 0;
+  if (!startA) return false;
+  return (allRecords || []).some(other => {
+    if (!other || other.id === d.id || other.st === "r") return false;
+    const skB = normCompact(other.sk), bsB = normCompact(other.bs);
+    const sameCar = (hasSk && skB.length >= 6 && skA === skB) || (hasBs && bsB.length >= 5 && bsA === bsB);
+    if (!sameCar) return false;
+    const startB = (other.s instanceof Date && !isNaN(other.s)) ? other.s.getTime() : 0;
+    const yearB = (other.s instanceof Date && !isNaN(other.s)) ? other.s.getFullYear() : 0;
+    return (yearB > 0 && yearB < yearA) || (startB > 0 && startA - startB >= 864e5 * 60);
   });
-  const keys26 = Object.keys(byMonth).filter(k => k.startsWith("2026-")).sort((a,b) => a.localeCompare(b));
-  if (!keys26.length) {
+}
+
+function bars2026YoY(el, allRecords){
+  // Thống kê đầy đủ doanh thu phí BH từ năm 2026 trở đi (kể cả tái tục và mới, bao gồm toàn bộ dữ liệu gốc)
+  // và so sánh trực tiếp với doanh thu cùng kỳ năm 2025.
+  const full = Array.isArray(allRecords) ? allRecords : [];
+  const revAll = full.filter(isRev);
+  const stats = {};
+  revAll.forEach(d => {
+    const k = monthKey(d);
+    if (!/^\d{4}-\d{2}$/.test(k)) return;
+    const st = stats[k] || (stats[k] = { tong: 0, cnt: 0, vRen: 0, cntRen: 0, vNew: 0, cntNew: 0 });
+    const fee = Number(d.tong) || 0;
+    st.tong += fee;
+    st.cnt += 1;
+    if (isRenewContract(d, full)) {
+      st.vRen += fee;
+      st.cntRen += 1;
+    } else {
+      st.vNew += fee;
+      st.cntNew += 1;
+    }
+  });
+
+  const keysFrom26 = Object.keys(stats)
+    .filter(k => Number(k.slice(0, 4)) >= 2026)
+    .sort((a, b) => a.localeCompare(b));
+
+  if (!keysFrom26.length) {
     $(el).innerHTML = `<div class="lbl" style="margin-top:12px">Chưa có dữ liệu hiệu lực từ năm 2026</div>`;
     return;
   }
-  const rows = keys26.map(k26 => {
-    const mm = k26.slice(5);
+
+  const rows = keysFrom26.map(k => {
+    const mm = k.slice(5);
     const k25 = "2025-" + mm;
-    const v26 = byMonth[k26] || 0;
-    const v25 = byMonth[k25] || 0;
+    const cur = stats[k] || { tong: 0, cnt: 0, vRen: 0, cntRen: 0, vNew: 0, cntNew: 0 };
+    const prev = stats[k25] || { tong: 0, cnt: 0 };
+    const vCur = cur.tong;
+    const v25 = prev.tong;
     let pctTxt = "—", pctCls = "";
     if (v25 > 0) {
-      const pct = ((v26 - v25) / v25) * 100;
+      const pct = ((vCur - v25) / v25) * 100;
       pctTxt = (pct >= 0 ? "+" : "") + pct.toLocaleString("vi-VN", { maximumFractionDigits: 1 }) + "%";
       pctCls = pct >= 0 ? "up" : "dn";
-    } else if (v26 > 0) {
+    } else if (vCur > 0) {
       pctTxt = "Mới";
       pctCls = "nw";
     }
-    return { k26, lbl: monthLabel(k26), v26, v25, pctTxt, pctCls };
+    return {
+      k, mm, lbl: monthLabel(k),
+      vCur, cntCur: cur.cnt,
+      vNew: cur.vNew, cntNew: cur.cntNew,
+      vRen: cur.vRen, cntRen: cur.cntRen,
+      v25, cnt25: prev.cnt,
+      pctTxt, pctCls
+    };
   });
 
-  const maxVal = Math.max(...rows.map(r => Math.max(r.v26, r.v25))) || 1;
+  const maxVal = Math.max(...rows.map(r => Math.max(r.vCur, r.v25))) || 1;
   const leg = `<div class="yoy-leg">
-    <span><b style="background:var(--red)"></b>2026</span>
+    <span><b style="background:var(--red)"></b>Từ 2026 (Mới + Tái tục)</span>
     <span><b style="background:#9a9ca0"></b>Cùng kỳ 2025</span>
   </div>`;
 
+  const totCur = rows.reduce((s, r) => s + r.vCur, 0);
+  const totNew = rows.reduce((s, r) => s + r.vNew, 0);
+  const totRen = rows.reduce((s, r) => s + r.vRen, 0);
+  const tot25 = rows.reduce((s, r) => s + r.v25, 0);
+  let totPctTxt = "—", totPctCls = "";
+  if (tot25 > 0) {
+    const p = ((totCur - tot25) / tot25) * 100;
+    totPctTxt = (p >= 0 ? "+" : "") + p.toLocaleString("vi-VN", { maximumFractionDigits: 1 }) + "%";
+    totPctCls = p >= 0 ? "up" : "dn";
+  } else if (totCur > 0) {
+    totPctTxt = "Mới";
+    totPctCls = "nw";
+  }
+
+  const summaryHtml = `<div class="yoy-sum" title="Tổng từ 2026: ${vnd(totCur)} VNĐ (Mới: ${vnd(totNew)} đ · Tái tục: ${vnd(totRen)} đ) | Cùng kỳ 2025: ${vnd(tot25)} VNĐ">
+    <span>Lũy kế: <b>${ty(totCur)}</b> (Mới ${tr(totNew)} · Tái tục ${tr(totRen)})</span>
+    <span>CK 2025: <b>${ty(tot25)}</b><em class="${totPctCls}">${totPctTxt}</em></span>
+  </div>`;
+
   $(el).innerHTML = leg + rows.map(r => {
-    const isAct = ovPick && ovPick.chart === el && ovPick.key === r.k26;
-    const safeKey = esc(r.k26).replace(/'/g, "\\'");
-    const safeLbl = esc(r.lbl).replace(/'/g, "\\'");
-    const tip = `Tháng ${r.lbl}: ${vnd(r.v26)} VNĐ | Cùng kỳ 2025: ${vnd(r.v25)} VNĐ (${r.pctTxt}) — Nhấn để xem chi tiết`;
+    const isAct = ovPick && ovPick.chart === el && ovPick.key === r.k;
+    const safeKey = esc(r.k).replace(/'/g, "\'");
+    const safeLbl = esc(r.lbl).replace(/'/g, "\'");
+    const tip = `Tháng ${r.lbl}: ${vnd(r.vCur)} VNĐ (${r.cntCur} HĐ: ${r.cntNew} mới ${vnd(r.vNew)} đ · ${r.cntRen} tái tục ${vnd(r.vRen)} đ) | Cùng kỳ ${r.mm}/25: ${vnd(r.v25)} VNĐ (${r.cnt25} HĐ) · ${r.pctTxt} — Nhấn để xem chi tiết`;
     return `<div class="bar yoy${isAct ? " act" : ""}" onclick="pickChart('${el}','${safeKey}','${safeLbl}')" title="${esc(tip)}">
       <span>${esc(r.lbl)}</span>
       <div class="yoy-bars">
-        <i class="r" style="width:${(r.v26 / maxVal * 100).toFixed(1)}%"></i>
+        <i class="r" style="width:${(r.vCur / maxVal * 100).toFixed(1)}%"></i>
         <i class="y25" style="width:${(r.v25 / maxVal * 100).toFixed(1)}%"></i>
       </div>
       <div class="yoy-vals">
-        <b>${tr(r.v26)}</b>
+        <b>${tr(r.vCur)}</b>
         <small>25: ${tr(r.v25)}<em class="${r.pctCls}">${r.pctTxt}</em></small>
       </div>
     </div>`;
-  }).join("");
+  }).join("") + summaryHtml;
 }
 
 function pickChart(chart, key, label){
@@ -1504,15 +1576,18 @@ function renderOvDetail(F){
     titlePrefix = "Dòng xe: " + ovPick.label;
     list = F.filter(d => line(d.xe) === ovPick.key);
   } else if (ovPick.chart === "c2") {
-    const activeD = getActiveData();
-    list = activeD.filter(d => monthKey(d) === ovPick.key);
+    list = D.filter(d => monthKey(d) === ovPick.key);
+    const revList = list.filter(isRev);
     const k25 = "2025-" + ovPick.key.slice(5);
-    const v26 = sum(list.filter(isRev), "tong");
-    const v25 = sum(activeD.filter(d => isRev(d) && monthKey(d) === k25), "tong");
+    const vCur = sum(revList, "tong");
+    const renList = revList.filter(d => isRenewContract(d, D));
+    const newList = revList.filter(d => !isRenewContract(d, D));
+    const v25 = sum(D.filter(d => isRev(d) && monthKey(d) === k25), "tong");
+    const splitNote = ` (Mới: ${newList.length} HĐ ${vnd(sum(newList,"tong"))} đ · Tái tục: ${renList.length} HĐ ${vnd(sum(renList,"tong"))} đ)`;
     const yoyNote = v25 > 0
-      ? ` · Cùng kỳ ${ovPick.key.slice(5)}/25: ${vnd(v25)} VNĐ (${v26 >= v25 ? "+" : ""}${(((v26 - v25) / v25) * 100).toLocaleString("vi-VN", { maximumFractionDigits: 1 })}%)`
+      ? ` · Cùng kỳ ${ovPick.key.slice(5)}/25: ${vnd(v25)} VNĐ (${vCur >= v25 ? "+" : ""}${(((vCur - v25) / v25) * 100).toLocaleString("vi-VN", { maximumFractionDigits: 1 })}%)`
       : ` · Cùng kỳ ${ovPick.key.slice(5)}/25: 0 VNĐ`;
-    titlePrefix = "Tháng hiệu lực từ: " + ovPick.label + yoyNote;
+    titlePrefix = "Tháng hiệu lực từ: " + ovPick.label + splitNote + yoyNote;
   } else if (ovPick.chart === "c3") {
     titlePrefix = "Tình trạng: " + ovPick.label;
     list = F.filter(d => d.st === ovPick.key);
@@ -1599,7 +1674,7 @@ function overview(){
 
   bars("c1", group(revF, d => line(d.xe), d => d.tong).sort((a,b) => b[1]-a[1]).map(r => [r[0], r[1], r[0]]), tr, 1);
 
-  bars2026YoY("c2", getActiveData());
+  bars2026YoY("c2", D);
 
   const stRows = group(F, d => d.st, () => 1).sort((a,b) => b[1]-a[1]).map(r => [ST[r[0]] || r[0], r[1], r[0]]);
   bars("c3", stRows, v => v+" HĐ", 1);
