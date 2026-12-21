@@ -60,7 +60,8 @@ h2{font-size:26px;font-weight:600;margin:48px 0 20px}
 .yoy-bars i{height:6px}
 .yoy-bars i.y25{height:5px;background:#9a9ca0;opacity:.75}
 .yoy-vals{text-align:right;line-height:1.25;white-space:nowrap}
-.yoy-vals b{display:block;font-size:12.5px;color:var(--fg);font-weight:600}
+.yoy-vals b{display:block;font-size:12.5px;color:var(--fg);font-weight:400}
+.bar.act .yoy-vals b,.bar.act .yoy-vals small{font-weight:400}
 .yoy-vals small{display:block;font-size:10.5px;color:var(--mut)}
 .yoy-vals em{font-style:normal;font-weight:600;margin-left:3px}
 .yoy-vals em.up{color:var(--green)}
@@ -1415,7 +1416,7 @@ function bars2026YoY(el, activeRecords, fullRecords){
     let pctTxt = "—", pctCls = "";
     if (vPrev > 0) {
       const pct = ((vCur - vPrev) / vPrev) * 100;
-      pctTxt = (pct >= 0 ? "+" : "") + pct.toLocaleString("vi-VN", { maximumFractionDigits: 1 }) + "%";
+      pctTxt = (pct >= 0 ? "+" : "") + Math.round(pct).toLocaleString("vi-VN") + "%";
       pctCls = pct >= 0 ? "up" : "dn";
     } else if (vCur > 0) {
       pctTxt = "Mới";
@@ -1444,7 +1445,7 @@ function bars2026YoY(el, activeRecords, fullRecords){
   let totPctTxt = "—", totPctCls = "";
   if (totPrev > 0) {
     const p = ((totCur - totPrev) / totPrev) * 100;
-    totPctTxt = (p >= 0 ? "+" : "") + p.toLocaleString("vi-VN", { maximumFractionDigits: 1 }) + "%";
+    totPctTxt = (p >= 0 ? "+" : "") + Math.round(p).toLocaleString("vi-VN") + "%";
     totPctCls = p >= 0 ? "up" : "dn";
   } else if (totCur > 0) {
     totPctTxt = "Mới";
@@ -1468,8 +1469,8 @@ function bars2026YoY(el, activeRecords, fullRecords){
         <i class="y25" style="width:${(r.vPrev / maxVal * 100).toFixed(1)}%"></i>
       </div>
       <div class="yoy-vals">
-        <b>${tr(r.vCur)}</b>
-        <small>${r.prevYY}: ${tr(r.vPrev)}<em class="${r.pctCls}">${r.pctTxt}</em></small>
+        <b>${Math.round((Number(r.vCur)||0)/1e6).toLocaleString("vi-VN") + " tr"}</b>
+        <small>${Math.round((Number(r.vPrev)||0)/1e6).toLocaleString("vi-VN") + " tr"}<em class="${r.pctCls}">${r.pctTxt}</em></small>
       </div>
     </div>`;
   }).join("") + summaryHtml;
