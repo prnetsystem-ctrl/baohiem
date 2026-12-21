@@ -2279,23 +2279,51 @@ function parseDocxContractXml(xmlStr){
     for (let i = 0; i < nodes.length; i++) s += nodes[i].textContent || "";
     return s.replace(/\s+/g, " ").trim();
   };
+  const getCellLines = (tc) => {
+    const ps = tc.getElementsByTagNameNS(W_NS, "p");
+    const arr = [];
+    for (let i = 0; i < ps.length; i++) {
+      const t = getText(ps[i]);
+      if (t) arr.push(t);
+    }
+    return arr.length ? arr : (getText(tc) ? [getText(tc)] : []);
+  };
+  const cleanVal = (v) => {
+    const s = String(v || "").replace(/^[:\s]+/, "").trim();
+    if (!s || /^[.\u2026_\-\s]+$/.test(s)) return "";
+    return s;
+  };
+  const parseVNTextDate = (s) => {
+    if (!s) return null;
+    const m = String(s).match(/(\d{1,2})\s*tháng\s*(\d{1,2})\s*năm\s*(\d{4})/i);
+    if (m) return new Date(+m[3], +m[2] - 1, +m[1]);
+    return parseDate(s);
+  };
 
-  // Extract tables
+  // Extract tables (both joined text and per-paragraph lines)
   const tblNodes = doc.getElementsByTagNameNS(W_NS, "tbl");
   const tables = [];
+  const tableLines = [];
   for (let ti = 0; ti < tblNodes.length; ti++) {
     const rows = [];
+    const rLines = [];
     const trNodes = tblNodes[ti].children;
     for (let ri = 0; ri < trNodes.length; ri++) {
       if (trNodes[ri].localName !== "tr") continue;
       const cells = [];
+      const cLines = [];
       const tcNodes = trNodes[ri].children;
       for (let ci = 0; ci < tcNodes.length; ci++) {
-        if (tcNodes[ci].localName === "tc") cells.push(getText(tcNodes[ci]));
+        if (tcNodes[ci].localName === "tc") {
+          const ls = getCellLines(tcNodes[ci]);
+          cLines.push(ls);
+          cells.push(ls.join(" "));
+        }
       }
-      if (cells.length) rows.push(cells);
+      if (cells.length) { rows.push(cells); rLines.push(cLines); }
     }
     tables.push(rows);
+    tableLines.push(rLines);
   }
 
   // Extract linear text
@@ -2314,7 +2342,7 @@ function parseDocxContractXml(xmlStr){
           const cs = [];
           for (let c = 0; c < trs[r].children.length; c++) {
             if (trs[r].children[c].localName === "tc") {
-              const t = getText(trs[r].children[c]);
+              const t = getCellLines(trs[r].children[c]).join(" | ");
               if (t) cs.push(t);
             }
           }
@@ -2326,29 +2354,45 @@ function parseDocxContractXml(xmlStr){
   const fullText = lines.join("\n");
   const out = { kh: "", dc: "", khPhone: "", bank: "", xe: "", bs: "", sk: "", sm: "", nam: "", cho: "", gt: 0, rate: 0, vcx: 0, td: 0, tong: 0, dk: "", s: null, e: null, soHd: "" };
 
-  // 1. Chỉ lấy thông tin BÊN A (dừng ngay trước BÊN B để không lấy nhầm địa chỉ/SĐT PTI)
-  for (const rows of tables) {
-    if (rows.length && rows[0].some(c => /^bên\s*a\b/i.test(c.trim()))) {
-      for (const row of rows) {
-        if (row.length < 2) continue;
-        const k = row[0].trim().toLowerCase();
-        const v = row[1].replace(/^[:\s]+/, "").trim();
-        if (/^bên\s*b\b/i.test(k)) break;
-        if (/^bên\s*a\b/i.test(k) && v) out.kh = v;
-        else if (k.includes("địa chỉ") && v && !out.dc) out.dc = v;
-        else if ((k.includes("điện thoại") || k.includes("sđt")) && v && !out.khPhone) out.khPhone = normPhone(v) || v;
-        else if ((k.includes("thụ hưởng") || k.includes("ngân hàng")) && v) out.bank = v;
+  // 1. Chỉ lấy thông tin BÊN A (hỗ trợ cả dạng nhiều dòng gom chung 1 ô lẫn mỗi dòng 1 hàng, dừng ngay trước BÊN B)
+  const applyPartyPair = (kRaw, vRaw) => {
+    const k = String(kRaw || "").trim().toLowerCase();
+    const v = cleanVal(vRaw);
+    if (/^bên\s*b\b/i.test(k)) return false;
+    if (!v) return true;
+    if (/^bên\s*a\b/i.test(k) && !out.kh) out.kh = v;
+    else if (k.includes("địa chỉ") && !out.dc) out.dc = v;
+    else if ((k.includes("điện thoại") || k.includes("sđt")) && !out.khPhone) out.khPhone = normPhone(v) || v;
+    else if ((k.includes("thụ hưởng") || k.includes("ngân hàng")) && !out.bank) out.bank = v;
+    return true;
+  };
+  for (let ti = 0; ti < tableLines.length; ti++) {
+    const rLines = tableLines[ti];
+    if (rLines.length && rLines[0].some(ls => ls.some(l => /^bên\s*a\b/i.test(l.trim())))) {
+      let stopped = false;
+      for (const row of rLines) {
+        if (stopped || row.length < 2) continue;
+        const kArr = row[0];
+        const vArr = row[1];
+        if (kArr.length > 1 && vArr.length > 1) {
+          const n = Math.min(kArr.length, vArr.length);
+          for (let i = 0; i < n; i++) {
+            if (!applyPartyPair(kArr[i], vArr[i])) { stopped = true; break; }
+          }
+        } else {
+          if (!applyPartyPair(kArr.join(" "), vArr.join(" "))) { stopped = true; break; }
+        }
       }
       break;
     }
   }
   if (!out.kh) {
     const mKh = fullText.match(/Bên mua bảo hiểm\s*:\s*([^\n|]+)/i);
-    if (mKh) out.kh = mKh[1].trim();
+    if (mKh) out.kh = cleanVal(mKh[1]);
   }
   if (!out.bank) {
     const mBk = fullText.match(/Người thụ hưởng\s*:\s*([^\n|]+)/i);
-    if (mBk && mBk[1].trim() && !/^(không|none|-|—)$/i.test(mBk[1].trim())) out.bank = mBk[1].trim();
+    if (mBk && cleanVal(mBk[1]) && !/^(không|none|-|—)$/i.test(cleanVal(mBk[1]))) out.bank = cleanVal(mBk[1]);
   }
 
   // 2. Lấy thông tin xe từ bảng Đối tượng bảo hiểm
@@ -2359,7 +2403,7 @@ function parseDocxContractXml(xmlStr){
       for (const row of rows) {
         for (let i = 0; i < row.length - 1; i += 2) {
           const k = row[i].trim().toLowerCase();
-          const v = row[i + 1].replace(/^[:\s]+/, "").trim();
+          const v = cleanVal(row[i + 1]);
           if (!v) continue;
           if (k.includes("hãng xe")) hang = v;
           else if (k.includes("phiên bản") || k.includes("hiệu xe") || k.includes("loại xe")) phienBan = v;
@@ -2386,22 +2430,25 @@ function parseDocxContractXml(xmlStr){
   while ((bm = bsRe.exec(fullText)) !== null) bsSet.add(bm[1]);
   if (bsSet.size) out.dk = "BS" + Array.from(bsSet).sort().join(", ");
 
-  // 4. Phí bảo hiểm VCX, TNDS, Tổng phí
-  const mVcx = fullText.match(/Bảo hiểm vật chất xe ô tô[\s\S]{0,280}?Phí bảo hiểm[^:]*:\s*([\d.,]+)/i);
+  // 4. Phí bảo hiểm VCX, TNDS (+ Tai nạn lái phụ xe nếu có), Tổng phí
+  const mVcx = fullText.match(/Bảo hiểm vật chất xe ô tô[\s\S]{0,450}?Phí bảo hiểm[^:]*:\s*([\d.,]+)/i);
   if (mVcx) out.vcx = Number(mVcx[1].replace(/[^\d]/g, "")) || 0;
-  const mTd = fullText.match(/(?:trách nhiệm dân sự|TNDS)[\s\S]{0,220}?Phí bảo hiểm[^:]*:\s*([\d.,]+)/i);
+  const mTd = fullText.match(/(?:bắt buộc TNDS|trách nhiệm dân sự|TNDS)[\s\S]{0,500}?Phí bảo hiểm[^:]*:\s*([\d.,]+)/i);
   if (mTd) out.td = Number(mTd[1].replace(/[^\d]/g, "")) || 0;
+  const mNn = fullText.match(/(?:đối với phụ xe,\s*người ngồi trên xe|tai nạn lái,\s*phụ xe)[\s\S]{0,450}?Phí bảo hiểm[^:]*:\s*([\d.,]+)/i);
+  if (mNn) out.td += Number(mNn[1].replace(/[^\d]/g, "")) || 0;
   const mTong = fullText.match(/Tổng phí bảo hiểm[^:=]*[:=][^0-9]*([\d.,]+)\s*đồng/i);
   if (mTong) out.tong = Number(mTong[1].replace(/[^\d]/g, "")) || 0;
   if (!out.tong) out.tong = out.vcx + out.td;
+  if (!out.td && out.vcx > 0 && out.tong > out.vcx) out.td = out.tong - out.vcx;
   if (!out.vcx && out.tong > out.td) out.vcx = out.tong - out.td;
   if (out.gt > 0 && out.vcx > 0) out.rate = Math.round((out.vcx / out.gt) * 10000) / 10000;
 
-  // 5. Hiệu lực từ / đến
-  const mHl = fullText.match(/bắt đầu từ[^0-9]*?(?:\d{1,2}\s*giờ\s*\d{1,2}\s*phút\s*)?ngày\s*(\d{1,2}[\/\-]\d{1,2}[\/\-]\d{4})[\s\S]{0,140}?đến[^0-9]*?(?:\d{1,2}\s*giờ\s*\d{1,2}\s*phút\s*)?ngày\s*(\d{1,2}[\/\-]\d{1,2}[\/\-]\d{4})/i);
+  // 5. Hiệu lực từ / đến (hỗ trợ cả "ngày 17/01/2027" và "ngày 17 tháng 01 năm 2027")
+  const mHl = fullText.match(/bắt đầu từ[^0-9]*?(?:\d{1,2}\s*giờ\s*\d{1,2}\s*phút\s*)?ngày\s*(\d{1,2}\s*(?:[\/\-]\s*\d{1,2}\s*[\/\-]\s*\d{4}|tháng\s*\d{1,2}\s*năm\s*\d{4}))[\s\S]{0,220}?đến[^0-9]*?(?:\d{1,2}\s*giờ\s*\d{1,2}\s*phút\s*)?ngày\s*(\d{1,2}\s*(?:[\/\-]\s*\d{1,2}\s*[\/\-]\s*\d{4}|tháng\s*\d{1,2}\s*năm\s*\d{4}))/i);
   if (mHl) {
-    out.s = parseDate(mHl[1]);
-    out.e = parseDate(mHl[2]);
+    out.s = parseVNTextDate(mHl[1]);
+    out.e = parseVNTextDate(mHl[2]);
   }
 
   // 6. Số hợp đồng gốc
