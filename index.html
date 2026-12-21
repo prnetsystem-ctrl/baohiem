@@ -1362,16 +1362,17 @@ function isRenewContract(d, allRecords){
   });
 }
 
-function bars2026YoY(el, allRecords){
-  // Thống kê đầy đủ doanh thu phí BH từ năm 2026 trở đi (kể cả tái tục và mới, bao gồm toàn bộ dữ liệu gốc)
-  // và so sánh trực tiếp với doanh thu cùng kỳ năm 2025.
-  const full = Array.isArray(allRecords) ? allRecords : [];
-  const revAll = full.filter(isRev);
-  const stats = {};
-  revAll.forEach(d => {
+function bars2026YoY(el, activeRecords, fullRecords){
+  // Dữ liệu từ 2026 trở đi: chỉ lấy các hợp đồng đã upload lên (không lấy dữ liệu đã đóng băng), gồm cả mới và tái tục.
+  // Dữ liệu cùng kỳ 2025: lấy từ toàn bộ dữ liệu gốc (bao gồm dữ liệu 2025 đã đóng băng) để so sánh.
+  const active = Array.isArray(activeRecords) ? activeRecords : [];
+  const full = Array.isArray(fullRecords) ? fullRecords : active;
+
+  const statsCur = {};
+  active.filter(isRev).forEach(d => {
     const k = monthKey(d);
-    if (!/^\d{4}-\d{2}$/.test(k)) return;
-    const st = stats[k] || (stats[k] = { tong: 0, cnt: 0, vRen: 0, cntRen: 0, vNew: 0, cntNew: 0 });
+    if (!/^\d{4}-\d{2}$/.test(k) || Number(k.slice(0, 4)) < 2026) return;
+    const st = statsCur[k] || (statsCur[k] = { tong: 0, cnt: 0, vRen: 0, cntRen: 0, vNew: 0, cntNew: 0 });
     const fee = Number(d.tong) || 0;
     st.tong += fee;
     st.cnt += 1;
@@ -1384,10 +1385,16 @@ function bars2026YoY(el, allRecords){
     }
   });
 
-  const keysFrom26 = Object.keys(stats)
-    .filter(k => Number(k.slice(0, 4)) >= 2026)
-    .sort((a, b) => a.localeCompare(b));
+  const stats25 = {};
+  full.filter(isRev).forEach(d => {
+    const k = monthKey(d);
+    if (!k.startsWith("2025-")) return;
+    const st = stats25[k] || (stats25[k] = { tong: 0, cnt: 0 });
+    st.tong += Number(d.tong) || 0;
+    st.cnt += 1;
+  });
 
+  const keysFrom26 = Object.keys(statsCur).sort((a, b) => a.localeCompare(b));
   if (!keysFrom26.length) {
     $(el).innerHTML = `<div class="lbl" style="margin-top:12px">Chưa có dữ liệu hiệu lực từ năm 2026</div>`;
     return;
@@ -1396,8 +1403,8 @@ function bars2026YoY(el, allRecords){
   const rows = keysFrom26.map(k => {
     const mm = k.slice(5);
     const k25 = "2025-" + mm;
-    const cur = stats[k] || { tong: 0, cnt: 0, vRen: 0, cntRen: 0, vNew: 0, cntNew: 0 };
-    const prev = stats[k25] || { tong: 0, cnt: 0 };
+    const cur = statsCur[k] || { tong: 0, cnt: 0, vRen: 0, cntRen: 0, vNew: 0, cntNew: 0 };
+    const prev = stats25[k25] || { tong: 0, cnt: 0 };
     const vCur = cur.tong;
     const v25 = prev.tong;
     let pctTxt = "—", pctCls = "";
@@ -1576,7 +1583,7 @@ function renderOvDetail(F){
     titlePrefix = "Dòng xe: " + ovPick.label;
     list = F.filter(d => line(d.xe) === ovPick.key);
   } else if (ovPick.chart === "c2") {
-    list = D.filter(d => monthKey(d) === ovPick.key);
+    list = getActiveData().filter(d => monthKey(d) === ovPick.key);
     const revList = list.filter(isRev);
     const k25 = "2025-" + ovPick.key.slice(5);
     const vCur = sum(revList, "tong");
@@ -1674,7 +1681,7 @@ function overview(){
 
   bars("c1", group(revF, d => line(d.xe), d => d.tong).sort((a,b) => b[1]-a[1]).map(r => [r[0], r[1], r[0]]), tr, 1);
 
-  bars2026YoY("c2", D);
+  bars2026YoY("c2", getActiveData(), D);
 
   const stRows = group(F, d => d.st, () => 1).sort((a,b) => b[1]-a[1]).map(r => [ST[r[0]] || r[0], r[1], r[0]]);
   bars("c3", stRows, v => v+" HĐ", 1);
