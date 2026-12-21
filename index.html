@@ -317,7 +317,7 @@ body.locked > *:not(#loginScreen){display:none!important}
     <div class="sec-head">
       <h2>Danh mục Sale</h2>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <button class="tg" onclick="loadData(true)" title="Cập nhật lại dữ liệu từ Google Sheet">↻ Đồng bộ</button>
+        <button class="tg" onclick="loadData(true)" title="Cập nhật lại dữ liệu từ hệ thống">↻ Đồng bộ</button>
         <button class="tg" id="btnManageSales" onclick="openManageSales()" title="Sửa thông tin hoặc xóa nhân viên Sale">⚙ Quản lý Sale</button>
         <button class="cta-green" id="btnAddSale" onclick="openAddSale()" title="Thêm nhân viên Sale mới">+ Thêm Sale</button>
       </div>
@@ -344,7 +344,7 @@ body.locked > *:not(#loginScreen){display:none!important}
       </select>
       <input type="file" id="iWordGlobal" accept=".docx" style="display:none" onchange="handleWordUpload(this)">
       <button class="tg" onclick="$('iWordGlobal').click()" title="Tải file hợp đồng Word (.docx) để tự lấy thông tin Bên A, đối chiếu tái tục hoặc tạo mới" style="border-color:var(--blue);color:var(--blue)">📄 Nhập từ Word</button>
-      <button class="tg" id="btnReload" onclick="loadData(true)" title="Tải lại dữ liệu từ Google Sheet">↻ Đồng bộ</button>
+      <button class="tg" id="btnReload" onclick="loadData(true)" title="Tải lại dữ liệu từ hệ thống">↻ Đồng bộ</button>
     </div>
     <div class="tw">
       <table>
@@ -1415,7 +1415,7 @@ async function togglePayment(ev, id){
       payStatus: PAY_LBL[nextPay],
       row: row23
     });
-    showToast(`Đã đồng bộ <b>${esc(d.id)}</b>: <b>${PAY_LBL[nextPay]}</b> lên Google Sheet.`, 2800);
+    showToast(`Đã đồng bộ <b>${esc(d.id)}</b>: <b>${PAY_LBL[nextPay]}</b> lên hệ thống.`, 2800);
   } catch(err) {
     d.pay = prevPay;
     overview();
@@ -1676,7 +1676,7 @@ function table(){
         ${viewBtn}
         <button type="button" class="ebtn rbtn" onclick="openRenew(event,'${safeId}')" title="Tạo hợp đồng mới tái tục giữ nguyên lịch sử năm cũ">Tái tục</button>
         ${isAdmin() ? `<button type="button" class="ebtn" onclick="openEdit(event,'${safeId}')" title="Chỉnh sửa thông tin hợp đồng này">Sửa</button>
-        <button type="button" class="ebtn dbtn" onclick="deleteContract('${safeId}',event)" title="Xóa hợp đồng này khỏi Google Sheet và đồng bộ lại website">Xóa</button>` : ""}
+        <button type="button" class="ebtn dbtn" onclick="deleteContract('${safeId}',event)" title="Xóa hợp đồng này khỏi hệ thống và đồng bộ lại website">Xóa</button>` : ""}
       </span></td>
     </tr>`;
   }).join("");
@@ -1926,7 +1926,7 @@ async function submitSale(ev){
     });
     addRecentSale(saleObj, isEdit ? oldName : name);
     applyLocalSale();
-    msg.innerHTML = `<div class="msg ok">✓ ${isEdit ? "Đã cập nhật Sale" : "Đã thêm Sale mới"} <b>${esc(name)}</b> và đồng bộ Sheet!</div>`;
+    msg.innerHTML = `<div class="msg ok">✓ ${isEdit ? "Đã cập nhật Sale" : "Đã thêm Sale mới"} <b>${esc(name)}</b> và đồng bộ lên hệ thống!</div>`;
     showToast(`✓ ${isEdit ? "Đã cập nhật" : "Đã tải lên hệ thống"} Sale <b>${esc(name)}</b>.`, 4500, "ok");
     setTimeout(() => { openManageSales(); loadData(false, true); }, 700);
   } catch(err) {
@@ -1948,7 +1948,7 @@ async function deleteSaleItem(saleName){
 
   const msgEl = $("smMsg");
   const apiUrl = getApiUrl();
-  if (msgEl) msgEl.innerHTML = `<div class="msg">Đang xóa <b>${esc(rec.name)}</b> khỏi Google Sheet…</div>`;
+  if (msgEl) msgEl.innerHTML = `<div class="msg">Đang xóa <b>${esc(rec.name)}</b> khỏi hệ thống…</div>`;
 
   try {
     if (apiUrl) {
@@ -2079,7 +2079,7 @@ function openContractForm(rec, mode, wordCtx){
       ? ("Tái tục từ " + esc(rec.id) + " · Tạo dòng mới giữ doanh thu năm cũ")
       : "Hợp đồng mới";
   const titleTxt = isEdit ? "Sửa hợp đồng" : isRenew ? "Tái tục hợp đồng" : "Thêm hợp đồng";
-  const btnTxt = isEdit ? "Lưu thay đổi & Đồng bộ Sheet" : isRenew ? "Lưu tái tục & Đồng bộ Sheet" : "Lưu & Đồng bộ Sheet";
+  const btnTxt = isEdit ? "Lưu thay đổi và đồng bộ lên hệ thống" : isRenew ? "Lưu tái tục và đồng bộ lên hệ thống" : "Lưu và đồng bộ lên hệ thống";
 
   const wdBannerHtml = (wordCtx && wordCtx.bannerHtml) ? wordCtx.bannerHtml : "";
   const wdBoxHtml = !isEdit ? `<div class="wd-box">
@@ -2626,14 +2626,14 @@ async function deleteContract(id, ev){
   const rec = D.find(x => x.id === id);
   if (!rec) return;
   const info = `${rec.id} · ${rec.xe}${rec.bs && rec.bs !== "—" ? " (" + rec.bs + ")" : ""} · KH: ${rec.kh}`;
-  if (!window.confirm(`Bạn có muốn xóa hợp đồng này không?\n\n${info}\n\n(Dữ liệu sẽ tự động xóa trên Google Sheet và đồng bộ lại trên website)`)) return;
+  if (!window.confirm(`Bạn có muốn xóa hợp đồng này không?\n\n${info}\n\n(Dữ liệu sẽ tự động xóa trên hệ thống và đồng bộ lại trên website)`)) return;
 
   const triggerBtn = (ev && ev.currentTarget && ev.currentTarget.tagName === "BUTTON") ? ev.currentTarget : $("btnDelContract");
   const origBtnText = triggerBtn ? triggerBtn.textContent : "";
   const msg = $("fMsg");
   const apiUrl = getApiUrl();
   if (triggerBtn) { triggerBtn.disabled = true; triggerBtn.textContent = "Đang xóa…"; }
-  if (msg) msg.innerHTML = `<div class="msg">Đang xóa hợp đồng <b>${esc(rec.id)}</b> và cập nhật Google Sheet…</div>`;
+  if (msg) msg.innerHTML = `<div class="msg">Đang xóa hợp đồng <b>${esc(rec.id)}</b> và cập nhật hệ thống…</div>`;
   else showToast(`Đang xóa hợp đồng <b>${esc(rec.id)}</b>…`, 2500);
 
   try {
@@ -2651,8 +2651,8 @@ async function deleteContract(id, ev){
     closeDatePicker();
     showToast(
       apiUrl
-        ? `Đã xóa hợp đồng <b>${esc(rec.id)}</b>, cập nhật Google Sheet và đồng bộ lại website.`
-        : `Đã xóa hợp đồng <b>${esc(rec.id)}</b> trên trình duyệt (cần gắn URL Apps Script để đồng bộ lên Google Sheet).`,
+        ? `Đã xóa hợp đồng <b>${esc(rec.id)}</b>, cập nhật hệ thống và đồng bộ lại website.`
+        : `Đã xóa hợp đồng <b>${esc(rec.id)}</b> trên trình duyệt (cần gắn URL Apps Script để đồng bộ lên hệ thống).`,
       3800
     );
     if (apiUrl) setTimeout(() => loadData(false, true), 900);
@@ -2799,7 +2799,7 @@ async function submitContract(ev){
     }
 
     // Bước 2: Ghi dòng hợp đồng (kèm link Drive cột V & Trạng thái thanh toán cột W) lên Google Sheet
-    btn.textContent = "Đang đồng bộ Sheet…";
+    btn.textContent = "Đang đồng bộ lên hệ thống...";
     await postToAppsScript(apiUrl, {
       action: isEdit ? "update" : "append",
       gid: Number(SHEET_GID),
