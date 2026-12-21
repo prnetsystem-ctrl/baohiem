@@ -163,6 +163,18 @@ footer{border-top:1px solid var(--line);padding:24px 32px;font-size:12px;color:v
 .up-file-name{font-size:12px;color:var(--mut);word-break:break-word;flex:1;min-width:140px}
 .up-link{font-size:12px;color:var(--blue);text-decoration:none;font-weight:500}
 .up-link:hover{text-decoration:underline}
+.up-sep{border-top:1px dashed var(--line);padding-top:8px;margin-top:2px;display:flex;flex-direction:column;gap:6px}
+.up-sub-lbl{font-size:11px;font-weight:600;color:var(--fg);letter-spacing:.03em}
+.up-link-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.up-rm{background:none;border:0;color:var(--red);font-size:11.5px;cursor:pointer;padding:2px 4px}
+.up-rm:hover{text-decoration:underline}
+.img-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:8px;margin-top:4px}
+.img-card{position:relative;border:1px solid var(--line);border-radius:2px;overflow:hidden;background:var(--bg);aspect-ratio:4/3;display:flex;align-items:center;justify-content:center}
+.img-card a{display:flex;width:100%;height:100%;align-items:center;justify-content:center;text-decoration:none;color:var(--blue);font-size:11px;text-align:center;padding:2px}
+.img-card img{width:100%;height:100%;object-fit:cover;display:block}
+.img-del{position:absolute;top:2px;right:2px;width:20px;height:20px;border:0;border-radius:50%;background:rgba(213,0,28,.9);color:#fff;font-size:13px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
+.img-del:hover{background:#b00016}
+.img-badge{position:absolute;left:2px;bottom:2px;background:rgba(0,0,0,.65);color:#fff;font-size:9.5px;padding:1px 4px;border-radius:2px;pointer-events:none}
 /* Khung nhập tự động từ file Word (.docx) */
 .wd-box{margin-top:14px;padding:12px 14px;border:1px dashed var(--blue);background:rgba(0,104,255,.05);border-radius:2px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .wd-box span{font-size:12.5px;color:var(--fg)}
@@ -344,7 +356,7 @@ body.locked > *:not(#loginScreen){display:none!important}
       </select>
       <input type="file" id="iWordGlobal" accept=".docx" style="display:none" onchange="handleWordUpload(this)">
       <button class="tg" onclick="$('iWordGlobal').click()" title="Tải file hợp đồng Word (.docx) để tự lấy thông tin Bên A, đối chiếu tái tục hoặc tạo mới" style="border-color:var(--blue);color:var(--blue)">📄 Nhập từ Word</button>
-      <button class="tg" id="btnReload" onclick="loadData(true)" title="Tải lại dữ liệu từ hệ thống">↻ Đồng bộ</button>
+      <button class="tg" id="btnExportExcel" onclick="exportContractsExcel()" title="Tải danh sách hợp đồng đang hiển thị ra file Excel (.xlsx)" style="border-color:var(--green);color:var(--green)">📥 Tải Excel</button>
     </div>
     <div class="tw">
       <table>
@@ -390,6 +402,33 @@ const LS_RECENT_SALES_KEY = "bhx_recent_sales_v2";
 const LS_DELETED_SALES_KEY = "bhx_deleted_sales_v2";
 const LS_DELETED_ROWS_KEY = "bhx_deleted_rows_v2";
 const LS_PHONES_KEY = "bhx_zalo_phones_v1";
+const LS_MEDIA_KEY = "bhx_media_cache_v1";
+const getMediaCache = () => lsGet(LS_MEDIA_KEY, {});
+function saveMediaCache(id, signedLink, carImgs){
+  if (!id) return;
+  const m = getMediaCache();
+  m[String(id).trim().toUpperCase()] = {
+    signedLink: signedLink || "",
+    carImgs: Array.isArray(carImgs) ? carImgs : []
+  };
+  lsSet(LS_MEDIA_KEY, m);
+}
+function parseUrlList(raw){
+  if (!raw) return [];
+  if (Array.isArray(raw)) return raw.map(x => String(x || "").trim()).filter(isHttpUrl);
+  return String(raw).split(/[\r\n|,;\s]+/).map(x => x.trim()).filter(isHttpUrl);
+}
+function extractDriveFileId(url){
+  const s = String(url || "");
+  let m = s.match(/\/d\/([a-zA-Z0-9_-]{15,})/);
+  if (m) return m[1];
+  m = s.match(/[?&]id=([a-zA-Z0-9_-]{15,})/);
+  return m ? m[1] : "";
+}
+function driveThumbUrl(url){
+  const fid = extractDriveFileId(url);
+  return fid ? `https://drive.google.com/thumbnail?id=${fid}&sz=w300` : url;
+}
 
 function lsGet(k, def){ try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch(e){ return def; } }
 function lsSet(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
@@ -984,9 +1023,15 @@ function rowToRecord(cells, idx){
   const gcVal = str(20);
   const khPhoneRaw = str(23);
   const khPhone = normPhone(khPhoneRaw) || khPhoneRaw || extractPhoneFromText(kh) || extractPhoneFromText(gcVal) || extractPhoneFromText(dcVal) || "";
+  const recId = id || ("HD" + String(idx + 1).padStart(3, "0"));
+  const mCache = getMediaCache()[String(recId).trim().toUpperCase()] || null;
+  const signedLinkRaw = str(24);
+  const signedLink = isHttpUrl(signedLinkRaw) ? signedLinkRaw : (mCache && isHttpUrl(mCache.signedLink) ? mCache.signedLink : "");
+  const carImgsRaw = parseUrlList(str(25));
+  const carImgs = carImgsRaw.length ? carImgsRaw : (mCache && Array.isArray(mCache.carImgs) ? mCache.carImgs.filter(isHttpUrl) : []);
 
   return {
-    id: id || ("HD" + String(idx + 1).padStart(3, "0")),
+    id: recId,
     sale: sale || "CHƯA PHÂN BỔ",
     stOrig: stOrig || "Hiệu lực",
     xe: xe || "—",
@@ -1005,6 +1050,8 @@ function rowToRecord(cells, idx){
     dc: dcVal || "—",
     gc: gcVal || "—",
     link: isHttpUrl(link) ? link : "",
+    signedLink,
+    carImgs,
     pay,
     days
   };
@@ -1377,7 +1424,9 @@ function recordToRow23(d){
     d.gc === "—" ? "" : d.gc,
     d.link || "",
     PAY_LBL[d.pay] || "Đã thu phí",
-    d.khPhone || ""
+    d.khPhone || "",
+    d.signedLink || "",
+    Array.isArray(d.carImgs) ? d.carImgs.filter(isHttpUrl).join("\n") : ""
   ];
 }
 
@@ -1629,12 +1678,12 @@ function refreshFilters(){
 ["q","fs","ft","fp","fb"].forEach(i => { if ($(i)) $(i).oninput = table; });
 $("fy").onchange = () => { updateHeroSub(); overview(); sales(); table(); };
 
-function table(){
+function getTableContracts(){
   const F = getFilteredData();
-  const q = $("q").value.trim(), s = $("fs").value, t = $("ft").value;
+  const q = $("q") ? $("q").value.trim() : "", s = $("fs") ? $("fs").value : "", t = $("ft") ? $("ft").value : "";
   const p = $("fp") ? $("fp").value : "";
   const b = $("fb") ? $("fb").value : "";
-  const a = F.filter(d =>
+  return F.filter(d =>
     (!s || normSale(d.sale) === normSale(s)) &&
     (!t || d.st === t) &&
     (!p || d.pay === p) &&
@@ -1644,6 +1693,13 @@ function table(){
     const vx = x[sk] ?? "", vy = y[sk] ?? "";
     return (vx > vy ? 1 : vx < vy ? -1 : 0) * sd;
   });
+}
+
+function table(){
+  const q = $("q").value.trim(), s = $("fs").value, t = $("ft").value;
+  const p = $("fp") ? $("fp").value : "";
+  const b = $("fb") ? $("fb").value : "";
+  const a = getTableContracts();
   if (!a.length && !q && !s && !t && !p && !b) {
     $("tb").innerHTML = `<tr><td colspan="11" style="text-align:center;color:var(--mut);padding:28px 16px;line-height:1.6">
       Chưa có hợp đồng mới nào.<br>
@@ -1652,9 +1708,11 @@ function table(){
   } else $("tb").innerHTML = a.map(d => {
     const safeId = esc(d.id).replace(/'/g,"\\'");
     const isBank = hasBank(d);
-    const viewBtn = d.link
-      ? `<a class="ebtn vbtn" href="${esc(d.link)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Mở file hợp đồng trên Google Drive">Xem hợp đồng</a>`
-      : "";
+    const viewBtn = (d.link
+      ? `<a class="ebtn vbtn" href="${esc(d.link)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Mở file hợp đồng gốc trên Google Drive">Xem HĐ</a>`
+      : "") + (d.signedLink
+      ? `<a class="ebtn rbtn" href="${esc(d.signedLink)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Mở file hợp đồng đã ký trên Google Drive">HĐ đã ký</a>`
+      : "");
     const phoneSub = d.khPhone
       ? `<div class="kh-phone">${esc(d.khPhone)}</div>`
       : "";
@@ -1694,12 +1752,23 @@ function open1(id){
   const isBank = hasBank(d);
   const r = (k,v) => `<div class="row2"><span>${k}</span><b style="text-align:right">${esc(v)}</b></div>`;
   const rateStr = d.rate ? ((d.rate * 100).toLocaleString("vi-VN",{maximumFractionDigits:2}) + "%") : "—";
-  const viewBtn = d.link
+  const viewBtn = (d.link
     ? `<a class="ebtn vbtn" href="${esc(d.link)}" target="_blank" rel="noopener">📄 Xem hợp đồng</a>`
-    : "";
-  const fileRow = d.link
-    ? `<div class="row2"><span>File hợp đồng</span><a class="up-link" href="${esc(d.link)}" target="_blank" rel="noopener">Xem hợp đồng</a></div>`
-    : r("File hợp đồng", "Chưa tải lên");
+    : "") + (d.signedLink
+    ? `<a class="ebtn rbtn" href="${esc(d.signedLink)}" target="_blank" rel="noopener">✍ HĐ đã ký</a>`
+    : "");
+  const imgs = Array.isArray(d.carImgs) ? d.carImgs.filter(isHttpUrl) : [];
+  const imgGalleryRow = imgs.length
+    ? `<div style="padding:10px 0;border-top:1px solid var(--line)">
+        <div class="lbl" style="margin-bottom:6px">Hình ảnh xe (${imgs.length} ảnh)</div>
+        <div class="img-grid">${imgs.map((u, idx) => `<div class="img-card"><a href="${esc(u)}" target="_blank" rel="noopener" title="Nhấn để xem ảnh gốc #${idx+1}"><img src="${esc(driveThumbUrl(u))}" alt="Ảnh xe ${idx+1}" loading="lazy" onerror="this.style.display='none';this.parentNode.appendChild(document.createTextNode('🖼 Ảnh #${idx+1}'))"></a></div>`).join("")}</div>
+      </div>`
+    : r("Hình ảnh xe", "Chưa tải lên");
+  const fileRow = (d.link
+    ? `<div class="row2"><span>File hợp đồng (Word/gốc)</span><a class="up-link" href="${esc(d.link)}" target="_blank" rel="noopener">Xem file hợp đồng ↗</a></div>`
+    : r("File hợp đồng (Word/gốc)", "Chưa tải lên")) + (d.signedLink
+    ? `<div class="row2"><span>File hợp đồng đã ký</span><a class="up-link" href="${esc(d.signedLink)}" target="_blank" rel="noopener" style="color:var(--green)">Xem hợp đồng đã ký ↗</a></div>`
+    : r("File hợp đồng đã ký", "Chưa tải lên")) + imgGalleryRow;
   const payRow = `<div class="row2"><span>Trạng thái thanh toán</span><span>${payBadgeHtml(d)}</span></div>`;
   const bankRow = `<div class="row2"><span>Phân loại ngân hàng</span><b style="text-align:right;color:${isBank ? "#b26a00" : "var(--mut)"}">${isBank ? "🏦 Xe có ngân hàng" : "Không vay ngân hàng"}</b></div>`;
 
@@ -1992,16 +2061,89 @@ function readFileAsBase64(file){
   });
 }
 
+let _formCarImgs = [];
+
+function resetFormCarImgs(urls){
+  _formCarImgs.forEach(item => { if (item.preview) { try { URL.revokeObjectURL(item.preview); } catch(e){} } });
+  _formCarImgs = (Array.isArray(urls) ? urls : []).filter(isHttpUrl).map(u => ({ type: "url", url: u }));
+}
+
+function renderCarImgList(){
+  const grid = $("carImgGrid");
+  const lbl = $("carImgCount");
+  if (!grid || !lbl) return;
+  if (!_formCarImgs.length) {
+    lbl.textContent = "Chưa có hình ảnh xe (có thể chọn nhiều ảnh JPG, PNG, WebP…)";
+    grid.innerHTML = "";
+    return;
+  }
+  const newCnt = _formCarImgs.filter(x => x.type === "file").length;
+  lbl.innerHTML = `<b>${_formCarImgs.length} ảnh</b>${newCnt ? ` (${newCnt} ảnh mới sẽ đồng bộ lên Drive khi lưu)` : " đã lưu trên Drive"}`;
+  grid.innerHTML = _formCarImgs.map((item, idx) => {
+    const src = item.type === "file" ? item.preview : driveThumbUrl(item.url);
+    const href = item.type === "file" ? item.preview : item.url;
+    const badge = item.type === "file" ? `<span class="img-badge">Mới</span>` : "";
+    return `<div class="img-card">
+      <a href="${esc(href)}" target="_blank" rel="noopener" title="Xem ảnh #${idx+1}"><img src="${esc(src)}" alt="Ảnh xe ${idx+1}" onerror="this.style.display='none';this.parentNode.appendChild(document.createTextNode('🖼 Ảnh #${idx+1}'))"></a>
+      ${badge}
+      <button type="button" class="img-del" onclick="removeCarImg(${idx})" title="Xóa ảnh này">×</button>
+    </div>`;
+  }).join("");
+}
+
+function onPickCarImages(inp){
+  const files = inp && inp.files ? Array.from(inp.files) : [];
+  if (!files.length) return;
+  let skipped = 0;
+  files.forEach(f => {
+    if (f.size > 15 * 1024 * 1024) { skipped++; return; }
+    _formCarImgs.push({ type: "file", file: f, preview: URL.createObjectURL(f) });
+  });
+  inp.value = "";
+  renderCarImgList();
+  if (skipped) showToast(`Bỏ qua ${skipped} ảnh vượt quá 15MB.`, 3500);
+}
+
+function removeCarImg(idx){
+  if (idx < 0 || idx >= _formCarImgs.length) return;
+  const item = _formCarImgs[idx];
+  if (item && item.preview) { try { URL.revokeObjectURL(item.preview); } catch(e){} }
+  _formCarImgs.splice(idx, 1);
+  renderCarImgList();
+}
+
+function clearSavedContractLink(kind){
+  if (kind === "signed") {
+    if ($("iSignedLink")) $("iSignedLink").value = "";
+    if ($("savedSignedLinkRow")) $("savedSignedLinkRow").remove();
+  } else {
+    if ($("iLink")) $("iLink").value = "";
+    if ($("savedMainLinkRow")) $("savedMainLinkRow").remove();
+  }
+}
+
 function onPickContractFile(inp){
   const f = inp.files && inp.files[0];
   const lbl = $("upFileName");
   if (!lbl) return;
   if (!f) {
-    lbl.textContent = "Chưa chọn file (PDF, ảnh, Word… tối đa 20MB)";
+    lbl.textContent = "Chưa chọn file Word/HĐ gốc (tối đa 20MB)";
     return;
   }
   const mb = (f.size / (1024 * 1024)).toFixed(2);
-  lbl.innerHTML = `<b>${esc(f.name)}</b> (${mb} MB) — sẽ tự tạo thư mục theo Sale &amp; Khách hàng khi lưu`;
+  lbl.innerHTML = `<b>${esc(f.name)}</b> (${mb} MB) — tự đồng bộ vào thư mục HĐ trên Drive`;
+}
+
+function onPickSignedFile(inp){
+  const f = inp.files && inp.files[0];
+  const lbl = $("upSignedName");
+  if (!lbl) return;
+  if (!f) {
+    lbl.textContent = "Chưa chọn file hợp đồng đã ký (PDF, ảnh scan, Word… tối đa 20MB)";
+    return;
+  }
+  const mb = (f.size / (1024 * 1024)).toFixed(2);
+  lbl.innerHTML = `<b>${esc(f.name)}</b> (${mb} MB) — tự đồng bộ vào thư mục HĐ trên Drive`;
 }
 
 function openContractForm(rec, mode, wordCtx){
@@ -2031,6 +2173,8 @@ function openContractForm(rec, mode, wordCtx){
       e: newEnd,
       gc: mergedNote,
       link: "",
+      signedLink: "",
+      carImgs: Array.isArray(rec.carImgs) ? [...rec.carImgs] : [],
       pay: "unpaid"
     };
   } else {
@@ -2057,9 +2201,12 @@ function openContractForm(rec, mode, wordCtx){
       dc: "",
       gc: "",
       link: "",
+      signedLink: "",
+      carImgs: [],
       pay: "unpaid"
     };
   }
+  resetFormCarImgs(d.carImgs || []);
 
   const saleKey = normSale(d.sale);
   const salePhoneInit = saleKey ? (SALE_PHONES[saleKey] || getSavedPhones()["sale:"+saleKey] || "") : "";
@@ -2096,6 +2243,7 @@ function openContractForm(rec, mode, wordCtx){
       <input type="hidden" name="mode" value="${isEdit ? "edit" : "add"}">
       <input type="hidden" name="oldId" value="${isEdit ? esc(d.id) : ""}">
       <input type="hidden" name="link" id="iLink" value="${esc(d.link || "")}">
+      <input type="hidden" name="signedLink" id="iSignedLink" value="${esc(d.signedLink || "")}">
       <div><label>Mã HĐ trên hệ thống</label><input name="id" required readonly value="${esc(d.id)}" style="background:var(--soft);color:var(--mut);cursor:not-allowed" title="Mã hợp đồng tự động cấp trên hệ thống, không thể chỉnh sửa"></div>
       <div><label>Sale phụ trách *</label><select name="sale" id="iSale" required><option value="">-- Chọn Sale phụ trách --</option>${allSales.map(s=>`<option value="${esc(s)}"${normSale(d.sale)===normSale(s)?" selected":""}>${esc(s)}</option>`).join("")}</select></div>
       <div class="full"><label>Hiệu xe *</label><input name="xe" required value="${esc(cleanDash(d.xe))}" placeholder="VD: PORSCHE MACAN"></div>
@@ -2141,14 +2289,35 @@ function openContractForm(rec, mode, wordCtx){
       <div class="full"><label>Địa chỉ HĐ</label><input name="dc" value="${esc(cleanDash(d.dc))}" placeholder="Địa chỉ trên hợp đồng"></div>
       <div class="full"><label>Ghi chú / Ngân hàng</label><textarea name="gc" id="iGc" placeholder="VD: Có ngân hàng BIDV, Đồng BH MIC, SĐT khách hàng...">${esc(cleanDash(d.gc))}</textarea></div>
       <div class="full">
-        <label>Tải hợp đồng lên Google Drive</label>
+        <label>Hình ảnh xe (tự đồng bộ vào thư mục hợp đồng trên Drive)</label>
         <div class="up-box">
           <div class="up-row">
-            <input type="file" id="iFile" accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx" style="display:none" onchange="onPickContractFile(this)">
-            <button type="button" class="tg" onclick="$('iFile').click()">📎 Tải hợp đồng</button>
-            <span class="up-file-name" id="upFileName">Chưa chọn file (PDF, ảnh, Word… tối đa 20MB)</span>
+            <input type="file" id="iCarImgs" accept="image/*" multiple style="display:none" onchange="onPickCarImages(this)">
+            <button type="button" class="tg" onclick="$('iCarImgs').click()">📷 Thêm hình ảnh xe</button>
+            <span class="up-file-name" id="carImgCount">Chưa có hình ảnh xe (có thể chọn nhiều ảnh JPG, PNG, WebP…)</span>
           </div>
-          ${d.link ? `<a class="up-link" href="${esc(d.link)}" target="_blank" rel="noopener">📄 Xem file hợp đồng đã tải lên ↗</a>` : ""}
+          <div id="carImgGrid" class="img-grid"></div>
+        </div>
+      </div>
+      <div class="full">
+        <label>Tải hợp đồng lên Google Drive</label>
+        <div class="up-box">
+          <div class="up-sub-lbl">1. File hợp đồng (Word / bản gốc)</div>
+          <div class="up-row">
+            <input type="file" id="iFile" accept=".doc,.docx,.pdf,.jpg,.jpeg,.png,.webp" style="display:none" onchange="onPickContractFile(this)">
+            <button type="button" class="tg" onclick="$('iFile').click()">📎 Chọn file Word / HĐ</button>
+            <span class="up-file-name" id="upFileName">Chưa chọn file Word/HĐ gốc (tối đa 20MB)</span>
+          </div>
+          ${d.link ? `<div class="up-link-row" id="savedMainLinkRow"><a class="up-link" href="${esc(d.link)}" target="_blank" rel="noopener">📄 Xem file hợp đồng gốc đã tải lên ↗</a>${isEdit ? `<button type="button" class="up-rm" onclick="clearSavedContractLink('main')">✕ Gỡ</button>` : ""}</div>` : ""}
+          <div class="up-sep">
+            <div class="up-sub-lbl">2. File hợp đồng đã ký (PDF / ảnh scan / Word)</div>
+            <div class="up-row">
+              <input type="file" id="iSignedFile" accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx" style="display:none" onchange="onPickSignedFile(this)">
+              <button type="button" class="tg" onclick="$('iSignedFile').click()" style="border-color:var(--green);color:var(--green)">✍ Tải HĐ đã ký</button>
+              <span class="up-file-name" id="upSignedName">Chưa chọn file hợp đồng đã ký (PDF, ảnh scan, Word… tối đa 20MB)</span>
+            </div>
+            ${d.signedLink ? `<div class="up-link-row" id="savedSignedLinkRow"><a class="up-link" href="${esc(d.signedLink)}" target="_blank" rel="noopener" style="color:var(--green)">✅ Xem hợp đồng đã ký đã tải lên ↗</a>${isEdit ? `<button type="button" class="up-rm" onclick="clearSavedContractLink('signed')">✕ Gỡ</button>` : ""}</div>` : ""}
+          </div>
         </div>
       </div>
       <div class="full factions">
@@ -2218,6 +2387,7 @@ function openContractForm(rec, mode, wordCtx){
     } catch(e){}
   }
 
+  renderCarImgList();
   $("dr").classList.add("o");
 }
 
@@ -2751,10 +2921,17 @@ async function submitContract(ev){
   const origLabel = btn.textContent;
   const fileInp = $("iFile");
   const fileObj = (fileInp && fileInp.files && fileInp.files[0]) ? fileInp.files[0] : null;
+  const signedInp = $("iSignedFile");
+  const signedFileObj = (signedInp && signedInp.files && signedInp.files[0]) ? signedInp.files[0] : null;
   let contractLink = g("link");
+  let signedLink = g("signedLink");
 
   if (fileObj && fileObj.size > 20 * 1024 * 1024) {
-    msg.innerHTML = `<div class="msg err">File vượt quá 20MB. Vui lòng nén nhỏ file trước khi tải lên.</div>`;
+    msg.innerHTML = `<div class="msg err">File hợp đồng vượt quá 20MB. Vui lòng nén nhỏ file trước khi tải lên.</div>`;
+    return;
+  }
+  if (signedFileObj && signedFileObj.size > 20 * 1024 * 1024) {
+    msg.innerHTML = `<div class="msg err">File hợp đồng đã ký vượt quá 20MB. Vui lòng nén nhỏ file trước khi tải lên.</div>`;
     return;
   }
 
@@ -2762,7 +2939,35 @@ async function submitContract(ev){
   msg.innerHTML = "";
 
   try {
-    // Bước 1: Nếu người dùng chọn file hợp đồng -> tải lên Google Drive (tự tạo thư mục Sale - Khách hàng)
+    // Bước 1A: Tải hình ảnh xe mới lên cùng thư mục hợp đồng trên Drive
+    const finalCarImgs = [];
+    const newImgItems = _formCarImgs.filter(x => x.type === "file");
+    let uploadedImgCount = 0;
+    for (const item of _formCarImgs) {
+      if (item.type === "url") {
+        finalCarImgs.push(item.url);
+      } else if (item.type === "file" && apiUrl) {
+        uploadedImgCount++;
+        btn.textContent = `Đang tải ảnh xe (${uploadedImgCount}/${newImgItems.length})…`;
+        const base64 = await readFileAsBase64(item.file);
+        const upImg = await postToAppsScript(apiUrl, {
+          action: "uploadContract",
+          folderId: DRIVE_FOLDER_ID,
+          sale: saleName,
+          customer: g("kh").toUpperCase(),
+          contractId: g("id"),
+          fileName: "AnhXe_" + uploadedImgCount + "_" + item.file.name,
+          mimeType: item.file.type || "image/jpeg",
+          base64
+        });
+        if (!upImg || !upImg.fileUrl) {
+          throw new Error("Tải hình ảnh xe lên Drive thất bại. Hãy kiểm tra quyền Drive trong Apps Script.");
+        }
+        finalCarImgs.push(upImg.fileUrl);
+      }
+    }
+
+    // Bước 1B: Tải file hợp đồng Word/gốc lên Google Drive
     if (fileObj && apiUrl) {
       btn.textContent = "Đang tải hợp đồng lên Drive…";
       const base64 = await readFileAsBase64(fileObj);
@@ -2781,6 +2986,29 @@ async function submitContract(ev){
       }
       contractLink = upRes.fileUrl;
     }
+
+    // Bước 1C: Tải file hợp đồng đã ký lên cùng thư mục hợp đồng trên Drive
+    if (signedFileObj && apiUrl) {
+      btn.textContent = "Đang tải hợp đồng đã ký lên Drive…";
+      const base64 = await readFileAsBase64(signedFileObj);
+      const signedName = /^DaKy_/i.test(signedFileObj.name) ? signedFileObj.name : ("DaKy_" + signedFileObj.name);
+      const upSigned = await postToAppsScript(apiUrl, {
+        action: "uploadContract",
+        folderId: DRIVE_FOLDER_ID,
+        sale: saleName,
+        customer: g("kh").toUpperCase(),
+        contractId: g("id"),
+        fileName: signedName,
+        mimeType: signedFileObj.type || "application/pdf",
+        base64
+      });
+      if (!upSigned || !upSigned.fileUrl) {
+        throw new Error("Tải file hợp đồng đã ký lên Drive thất bại. Hãy kiểm tra quyền Drive trong Apps Script.");
+      }
+      signedLink = upSigned.fileUrl;
+    }
+
+    saveMediaCache(g("id"), signedLink, finalCarImgs);
 
     const payLabel = (stCode === "r" || g("payStatus") === "stop") ? "Dừng" : (g("payStatus") === "unpaid" ? "Chưa thu phí" : "Đã thu phí");
     const khPhoneVal = normPhone(g("khPhone")) || g("khPhone");
@@ -2809,7 +3037,9 @@ async function submitContract(ev){
       g("gc"),
       contractLink,
       payLabel,
-      khPhoneVal
+      khPhoneVal,
+      signedLink,
+      finalCarImgs.join("\n")
     ];
 
     const applyLocal = () => {
@@ -2869,6 +3099,217 @@ async function submitContract(ev){
     msg.innerHTML = `<div class="msg err">Lỗi đồng bộ: ${esc(err.message)}</div>`;
     btn.disabled = false; btn.textContent = origLabel;
   }
+}
+
+// ================= XUẤT FILE EXCEL (.XLSX) THUẦN JS KHÔNG CẦN THƯ VIỆN NGOÀI =================
+function _xlsxEsc(s){
+  return String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+}
+function _xlsxColName(idx){
+  let s = "", n = idx + 1;
+  while (n > 0) { const r = (n - 1) % 26; s = String.fromCharCode(65 + r) + s; n = Math.floor((n - 1) / 26); }
+  return s;
+}
+function _crc32(bytes){
+  let crc = 0xffffffff;
+  for (let i = 0; i < bytes.length; i++) {
+    crc ^= bytes[i];
+    for (let j = 0; j < 8; j++) crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1));
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+function _buildZipStore(entries){
+  const enc = new TextEncoder();
+  const files = entries.map(e => {
+    const nameB = enc.encode(e.name);
+    const dataB = typeof e.data === "string" ? enc.encode(e.data) : e.data;
+    return { nameB, dataB, crc: _crc32(dataB), off: 0 };
+  });
+  let total = 0;
+  files.forEach(f => { f.off = total; total += 30 + f.nameB.length + f.dataB.length; });
+  const cdStart = total;
+  files.forEach(f => { total += 46 + f.nameB.length; });
+  total += 22;
+  const out = new Uint8Array(total);
+  const dv = new DataView(out.buffer);
+  let pos = 0;
+  for (const f of files) {
+    dv.setUint32(pos, 0x04034b50, true);
+    dv.setUint16(pos + 4, 20, true);
+    dv.setUint16(pos + 6, 0x0800, true);
+    dv.setUint16(pos + 8, 0, true);
+    dv.setUint32(pos + 14, f.crc, true);
+    dv.setUint32(pos + 18, f.dataB.length, true);
+    dv.setUint32(pos + 22, f.dataB.length, true);
+    dv.setUint16(pos + 26, f.nameB.length, true);
+    out.set(f.nameB, pos + 30);
+    out.set(f.dataB, pos + 30 + f.nameB.length);
+    pos += 30 + f.nameB.length + f.dataB.length;
+  }
+  for (const f of files) {
+    dv.setUint32(pos, 0x02014b50, true);
+    dv.setUint16(pos + 4, 20, true);
+    dv.setUint16(pos + 6, 20, true);
+    dv.setUint16(pos + 8, 0x0800, true);
+    dv.setUint16(pos + 10, 0, true);
+    dv.setUint32(pos + 16, f.crc, true);
+    dv.setUint32(pos + 20, f.dataB.length, true);
+    dv.setUint32(pos + 24, f.dataB.length, true);
+    dv.setUint16(pos + 28, f.nameB.length, true);
+    dv.setUint32(pos + 42, f.off, true);
+    out.set(f.nameB, pos + 46);
+    pos += 46 + f.nameB.length;
+  }
+  dv.setUint32(pos, 0x06054b50, true);
+  dv.setUint16(pos + 8, files.length, true);
+  dv.setUint16(pos + 10, files.length, true);
+  dv.setUint32(pos + 12, pos - cdStart, true);
+  dv.setUint32(pos + 16, cdStart, true);
+  return out;
+}
+function exportContractsExcel(){
+  const list = getTableContracts();
+  if (!list.length) {
+    showToast("Không có dữ liệu hợp đồng để tải Excel.", 3000);
+    return;
+  }
+  const headers = [
+    "STT","Mã HĐ","Sale phụ trách","Trạng thái gốc","Hiệu xe","Biển số","Số khung","Số máy",
+    "Năm SX","Số chỗ","Giá trị xe (VNĐ)","Tỷ lệ VCX (%)","Phí VCX (VNĐ)","Phí TNDS (VNĐ)",
+    "Tổng phí BH (VNĐ)","Điều khoản BS","Hiệu lực từ","Hiệu lực đến","Tình trạng",
+    "Thanh toán","Chủ xe / Khách hàng","SĐT Khách hàng","Địa chỉ HĐ","Ghi chú / Ngân hàng",
+    "Link HĐ gốc","Link HĐ đã ký","Link Ảnh xe"
+  ];
+  const colWidths = [6,12,16,14,24,14,22,16,10,9,18,13,16,15,18,20,13,13,15,14,28,15,34,28,30,30,34];
+  const rowsXml = [];
+  const makeRow = (vals, rIdx, isHeader) => {
+    const cells = vals.map((v, cIdx) => {
+      const ref = _xlsxColName(cIdx) + rIdx;
+      if (isHeader) {
+        return `<c r="${ref}" t="inlineStr" s="1"><is><t>${_xlsxEsc(v)}</t></is></c>`;
+      }
+      if (typeof v === "number" && isFinite(v)) {
+        const st = [10,12,13,14].includes(cIdx) ? 2 : (cIdx === 11 ? 3 : 0);
+        return `<c r="${ref}"${st ? ` s="${st}"` : ""}><v>${v}</v></c>`;
+      }
+      return `<c r="${ref}" t="inlineStr"><is><t>${_xlsxEsc(v)}</t></is></c>`;
+    }).join("");
+    return `<row r="${rIdx}">${cells}</row>`;
+  };
+
+  rowsXml.push(makeRow(headers, 1, true));
+  list.forEach((d, idx) => {
+    const ratePct = d.rate ? Math.round(d.rate * 10000) / 100 : 0;
+    const imgs = Array.isArray(d.carImgs) ? d.carImgs.filter(isHttpUrl).join(" | ") : "";
+    rowsXml.push(makeRow([
+      idx + 1,
+      d.id,
+      d.sale,
+      d.stOrig || "Hiệu lực",
+      cleanDash(d.xe),
+      cleanDash(d.bs),
+      cleanDash(d.sk),
+      cleanDash(d.sm),
+      cleanDash(d.nam) ? (isNaN(Number(d.nam)) ? d.nam : Number(d.nam)) : "",
+      cleanDash(d.cho) ? (isNaN(Number(d.cho)) ? d.cho : Number(d.cho)) : "",
+      Math.round(Number(d.gt) || 0),
+      ratePct,
+      Math.round(Number(d.vcx) || 0),
+      Math.round(Number(d.td) || 0),
+      Math.round(Number(d.tong) || 0),
+      cleanDash(d.dk),
+      d.s ? fmtVN(d.s) : "",
+      d.e ? fmtVN(d.e) : "",
+      ST[d.st] || d.st,
+      PAY_LBL[d.pay] || "Đã thu phí",
+      cleanDash(d.kh),
+      d.khPhone || "",
+      cleanDash(d.dc),
+      cleanDash(d.gc),
+      d.link || "",
+      d.signedLink || "",
+      imgs
+    ], idx + 2, false));
+  });
+
+  const colsXml = `<cols>${colWidths.map((w, i) => `<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join("")}</cols>`;
+  const sheetXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  ${colsXml}
+  <sheetData>${rowsXml.join("")}</sheetData>
+</worksheet>`;
+
+  const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <numFmts count="2">
+    <numFmt numFmtId="164" formatCode="#,##0"/>
+    <numFmt numFmtId="165" formatCode="0.00"/>
+  </numFmts>
+  <fonts count="2">
+    <font><sz val="11"/><name val="Arial"/></font>
+    <font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Arial"/></font>
+  </fonts>
+  <fills count="3">
+    <fill><patternFill patternType="none"/></fill>
+    <fill><patternFill patternType="gray125"/></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FF1F2937"/></patternFill></fill>
+  </fills>
+  <borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
+  <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+  <cellXfs count="4">
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
+    <xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/>
+    <xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
+    <xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
+  </cellXfs>
+</styleSheet>`;
+
+  const contentTypesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+  <Default Extension="xml" ContentType="application/xml"/>
+  <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
+  <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+  <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
+</Types>`;
+
+  const relsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>
+</Relationships>`;
+
+  const wbXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+  <sheets><sheet name="HopDong_BHX" sheetId="1" r:id="rId1"/></sheets>
+</workbook>`;
+
+  const wbRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
+  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+</Relationships>`;
+
+  const zipBytes = _buildZipStore([
+    { name: "[Content_Types].xml", data: contentTypesXml },
+    { name: "_rels/.rels", data: relsXml },
+    { name: "xl/workbook.xml", data: wbXml },
+    { name: "xl/_rels/workbook.xml.rels", data: wbRelsXml },
+    { name: "xl/styles.xml", data: stylesXml },
+    { name: "xl/worksheets/sheet1.xml", data: sheetXml }
+  ]);
+
+  const blob = new Blob([zipBytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  const dNow = new Date();
+  const stamp = dNow.getFullYear() + String(dNow.getMonth()+1).padStart(2,"0") + String(dNow.getDate()).padStart(2,"0");
+  const yTag = ($("fy") && $("fy").value) ? ("_Nam" + $("fy").value) : "";
+  a.href = url;
+  a.download = `Danh_sach_Hop_dong_BHX${yTag}_${stamp}.xlsx`;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { if (a.parentNode) a.parentNode.removeChild(a); URL.revokeObjectURL(url); }, 400);
+  showToast(`✓ Đã tải xuống file Excel (${list.length} hợp đồng).`, 3500, "ok");
 }
 
 // ================= ĐIỀU HƯỚNG, SLIDE MÀU CHÂN TAB & GIAO DIỆN SÁNG/TỐI =================
