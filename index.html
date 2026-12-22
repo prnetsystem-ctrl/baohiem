@@ -1722,7 +1722,8 @@ function sales(){
     const aRev = a.filter(isRev);
     const allSaleRev = getActiveData().filter(d => normSale(d.sale) === n && isRev(d));
     const curArr = allSaleRev.filter(d => getRecordYear(d) === String(curY));
-    const prevArr = allSaleRev.filter(d => getRecordYear(d) === String(prevY));
+    const prevSource = (prevY <= 2025 ? D : getActiveData());
+    const prevArr = prevSource.filter(d => normSale(d.sale) === n && isRev(d) && getRecordYear(d) === String(prevY));
     const revCur = sum(curArr, "tong");
     const revPrev = sum(prevArr, "tong");
 
