@@ -2756,22 +2756,37 @@ function parseDocxContractXml(xmlStr){
   while ((bm = bsRe.exec(fullText)) !== null) bsSet.add(bm[1]);
   if (bsSet.size) out.dk = "BS" + Array.from(bsSet).sort().join(", ");
 
-  // 4. Phí bảo hiểm VCX, TNDS (+ Tai nạn lái phụ xe nếu có), Tổng phí
-  const mVcx = fullText.match(/Bảo hiểm vật chất xe ô tô[\s\S]{0,450}?Phí bảo hiểm[^:]*:\s*([\d.,]+)/i);
-  if (mVcx) out.vcx = Number(mVcx[1].replace(/[^\d]/g, "")) || 0;
-  const mTd = fullText.match(/(?:bắt buộc TNDS|trách nhiệm dân sự|TNDS)[\s\S]{0,500}?Phí bảo hiểm[^:]*:\s*([\d.,]+)/i);
-  if (mTd) out.td = Number(mTd[1].replace(/[^\d]/g, "")) || 0;
-  const mNn = fullText.match(/(?:đối với phụ xe,\s*người ngồi trên xe|tai nạn lái,\s*phụ xe)[\s\S]{0,450}?Phí bảo hiểm[^:]*:\s*([\d.,]+)/i);
-  if (mNn) out.td += Number(mNn[1].replace(/[^\d]/g, "")) || 0;
-  const mTong = fullText.match(/Tổng phí bảo hiểm[^\n:=]*[:=][^\n]*?(\d[\d.,]*)\s*đồng/i);
+  // 4. Phí bảo hiểm VCX, TNDS (+ Tai nạn lái phụ xe nếu có), Tổng phí (hỗ trợ cả mẫu PTI và DBV)
+  const mVcxLine = fullText.match(/Phí\s*(?:BH|bảo hiểm)\s*vật chất xe[^\n:]*:\s*([\d.,]+)/i);
+  if (mVcxLine) {
+    out.vcx = Number(mVcxLine[1].replace(/[^\d]/g, "")) || 0;
+  } else {
+    const mVcx = fullText.match(/Bảo hiểm vật chất xe ô tô[\s\S]{0,450}?Phí bảo hiểm[^\n:]*:\s*([\d.,]+)/i);
+    if (mVcx) out.vcx = Number(mVcx[1].replace(/[^\d]/g, "")) || 0;
+  }
+  const mTdLine = fullText.match(/Phí\s*(?:BH|bảo hiểm)\s*(?:bắt buộc\s*)?(?:TNDS|trách nhiệm dân sự)[^\n:]*:\s*([\d.,]+)/i);
+  if (mTdLine) {
+    out.td = Number(mTdLine[1].replace(/[^\d]/g, "")) || 0;
+  } else {
+    const mTd = fullText.match(/(?:bắt buộc TNDS|trách nhiệm dân sự|TNDS)[\s\S]{0,500}?Phí bảo hiểm[^\n:]*:\s*([\d.,]+)/i);
+    if (mTd) out.td = Number(mTd[1].replace(/[^\d]/g, "")) || 0;
+  }
+  const mNnLine = fullText.match(/Phí\s*(?:BH|bảo hiểm)\s*(?:tai nạn\s*lái|trách nhiệm[^\n]*người ngồi)[^\n:]*:\s*([\d.,]+)/i);
+  if (mNnLine) {
+    out.td += Number(mNnLine[1].replace(/[^\d]/g, "")) || 0;
+  } else {
+    const mNn = fullText.match(/(?:đối với phụ xe,\s*người ngồi trên xe|tai nạn lái,\s*phụ xe)[\s\S]{0,450}?Phí bảo hiểm[^\n:]*:\s*([\d.,]+)/i);
+    if (mNn) out.td += Number(mNn[1].replace(/[^\d]/g, "")) || 0;
+  }
+  const mTong = fullText.match(/Tổng phí\s*(?:bảo hiểm|thanh toán|BH)[^\n:=]*[:=][^\n]*?(\d[\d.,]*)\s*đồng/i);
   if (mTong) out.tong = Number(mTong[1].replace(/[^\d]/g, "")) || 0;
   if (!out.tong) out.tong = out.vcx + out.td;
   if (!out.td && out.vcx > 0 && out.tong > out.vcx) out.td = out.tong - out.vcx;
   if (!out.vcx && out.tong > out.td) out.vcx = out.tong - out.td;
   if (out.gt > 0 && out.vcx > 0) out.rate = Math.round((out.vcx / out.gt) * 10000) / 10000;
 
-  // 5. Hiệu lực từ / đến (hỗ trợ cả "ngày 17/01/2027" và "ngày 17 tháng 01 năm 2027")
-  const mHl = fullText.match(/bắt đầu từ[^0-9]*?(?:\d{1,2}\s*(?:giờ|h|:)\s*(?:\d{1,2}\s*(?:phút)?\s*)?)?ngày\s*(\d{1,2}\s*(?:[\/\-]\s*\d{1,2}\s*[\/\-]\s*\d{4}|tháng\s*\d{1,2}\s*năm\s*\d{4}))[\s\S]{0,220}?đến[^0-9]*?(?:\d{1,2}\s*(?:giờ|h|:)\s*(?:\d{1,2}\s*(?:phút)?\s*)?)?ngày\s*(\d{1,2}\s*(?:[\/\-]\s*\d{1,2}\s*[\/\-]\s*\d{4}|tháng\s*\d{1,2}\s*năm\s*\d{4}))/i);
+  // 5. Hiệu lực từ / đến (hỗ trợ cả "bắt đầu từ..." của PTI và "Từ 12 giờ 00 phút, ngày..." của DBV)
+  const mHl = fullText.match(/(?:bắt đầu\s+)?từ[^0-9\n]*?(?:\d{1,2}\s*(?:giờ|h|:)\s*(?:\d{1,2}\s*(?:phút)?[\s,]*)?)?ngày\s*(\d{1,2}\s*(?:[\/\-]\s*\d{1,2}\s*[\/\-]\s*\d{4}|tháng\s*\d{1,2}\s*năm\s*\d{4}))[\s\S]{0,220}?đến[^0-9\n]*?(?:\d{1,2}\s*(?:giờ|h|:)\s*(?:\d{1,2}\s*(?:phút)?[\s,]*)?)?ngày\s*(\d{1,2}\s*(?:[\/\-]\s*\d{1,2}\s*[\/\-]\s*\d{4}|tháng\s*\d{1,2}\s*năm\s*\d{4}))/i);
   if (mHl) {
     out.s = parseVNTextDate(mHl[1]);
     out.e = parseVNTextDate(mHl[2]);
