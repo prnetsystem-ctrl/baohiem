@@ -1700,7 +1700,22 @@ function sales(){
   const F = getFilteredData();
   const curY = Number(($("fy") && $("fy").value) || NOW.getFullYear());
   const prevY = curY - 1;
-  const col = {c:"#0a7a3d", w:"#d5001c", h:"#9a9ca0", t:"#0068ff", r:"#d5001c", b:"#b26a00"};
+  const segDefs = [
+    { k: "new", lbl: "Bán mới",     col: "#0a7a3d" },
+    { k: "ren", lbl: "Tái tục",     col: "#0068ff" },
+    { k: "w",   lbl: "Sắp hết hạn", col: "#d5001c" },
+    { k: "h",   lbl: "Đã hết hạn",  col: "#9a9ca0" },
+    { k: "b",   lbl: "Bán xe",      col: "#b26a00" },
+    { k: "r",   lbl: "Rớt",         col: "#7f1d1d" }
+  ];
+  const classifySeg = d => {
+    if (d.st === "w") return "w";
+    if (d.st === "h") return "h";
+    if (d.st === "r") return "r";
+    if (d.st === "b") return "b";
+    if (d.st === "t" || isRenewContract(d, D)) return "ren";
+    return "new";
+  };
   const list = getSaleList();
   $("sl").innerHTML = list.map(n => {
     const a = F.filter(d => normSale(d.sale) === n);
@@ -1710,6 +1725,12 @@ function sales(){
     const prevArr = allSaleRev.filter(d => getRecordYear(d) === String(prevY));
     const revCur = sum(curArr, "tong");
     const revPrev = sum(prevArr, "tong");
+
+    const counts = { new: 0, ren: 0, w: 0, h: 0, b: 0, r: 0 };
+    a.forEach(d => { counts[classifySeg(d)]++; });
+    const stackTip = a.length
+      ? segDefs.filter(s => counts[s.k] > 0).map(s => `${s.lbl}: ${counts[s.k]} HĐ`).join(" · ")
+      : "Chưa có hợp đồng";
 
     let yoyTxt = "—", yoyCls = "fl";
     if (revPrev > 0) {
@@ -1726,11 +1747,11 @@ function sales(){
     const sub = [meta && meta.code, meta && meta.phone, meta && meta.status && meta.status !== "Đang làm việc" ? meta.status : ""].filter(Boolean).join(" · ");
     return `<div class="card" onclick="go('${esc(n).replace(/'/g,"\\'")}')">
       <span class="lbl">Sale phụ trách${sub ? " · "+esc(sub) : ""}</span><h3>${esc(n)}</h3>
-      <div class="stack">${Object.keys(ST).map(k => `<i style="width:${a.length ? (a.filter(d=>d.st===k).length/a.length*100) : 0}%;background:${col[k]}"></i>`).join("")}</div>
+      <div class="stack" title="${esc(stackTip)}">${segDefs.map(s => `<i style="width:${a.length ? (counts[s.k]/a.length*100) : 0}%;background:${s.col}" title="${s.lbl}: ${counts[s.k]} HĐ"></i>`).join("")}</div>
       <div class="row2"><span>Số hợp đồng</span><b>${a.length}</b></div>
       <div class="row2"><span>Giá trị xe</span><b>${ty(sum(aRev,"gt"))}</b></div>
       <div class="row2"><span>Tổng phí BH</span><b>${ty(sum(aRev,"tong"))}</b></div>
-      <div class="row2" title="${esc(yoyTip)}"><span>Tăng/giảm ${curY} vs ${prevY}</span><span class="syoy"><b class="${yoyCls}">${yoyTxt}</b><small>${tr(revCur)} / ${tr(revPrev)}</small></span></div>
+      <div class="row2" title="${esc(yoyTip)}"><span>Tăng giảm CK</span><span class="syoy"><b class="${yoyCls}">${yoyTxt}</b><small>${tr(revCur)} / ${tr(revPrev)}</small></span></div>
       <div class="row2"><span>Rớt / Bán xe</span><b>${a.filter(d=>d.st==="r").length} / ${a.filter(d=>d.st==="b").length}</b></div>
     </div>`;
   }).join("");
